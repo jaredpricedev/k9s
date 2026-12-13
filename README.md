@@ -12,6 +12,15 @@ endorsed by the k9s maintainers.
 
 The app displays **k9+**; its command and package name are **`k9plus`**.
 
+![A selected CrashLoopBackOff Pod with its readiness, restarts and next investigation steps](docs/evidence/explorer/explorer-136.png)
+
+Press **F1** and type a resource kind. In a Pod list, use **F3** and **F5** to
+move between flagged rows without losing the rest of the list. **F4** toggles
+the inspector. **Ctrl-O** finds actions for the selection, and **Ctrl-P** inside
+either picker pins a favorite for this session.
+
+[Explore the keyboard workflow](docs/explorer.md) · [See terminal captures at both sizes](docs/evidence/explorer/README.md)
+
 ## Native Cilium / Hubble
 
 Use `:cilium` for Relay status or `Shift-H` from a pod/workload for peers,
@@ -74,17 +83,19 @@ Use `F2` to reveal the complete destination and `Ctrl-O` to search the actions
 available in the current view. Investigation snapshots retain their identity,
 query and scroll position when returning from related resources.
 
-![Actual 80-column terminal capture preserving fault status, readiness and restarts](docs/evidence/ui-2026-10-04/pods-80x24-stock-true-color.png)
+![The 80-column inspector below the Pod list with status, readiness and restart count](docs/evidence/explorer/explorer-80.png)
 
-This capture runs the application against a disposable API with synthetic Pods.
-See [capture provenance](docs/evidence/ui-2026-10-04/README.md),
-[first-run tasks](docs/first-run.md), [validation](docs/validation-2026-10-04.md)
+These captures use synthetic Pods on a disposable local API. See the
+[first-run tasks](docs/first-run.md), [earlier validation](docs/validation-2026-10-04.md)
 and [Hubble measurements](docs/hubble-performance-2026-10-04.md).
 
 ## Everyday use
 
 | Task | Command or key |
 | --- | --- |
+| Search resources / actions | `F1` / `Ctrl-O`, then type or use `Tab` to change category |
+| Jump to the next / previous fault or log warning | `F3` / `F5` |
+| Toggle resource inspector / wide columns | `F4` / `Ctrl-W` |
 | Browse pods / deployments / logs | `:pods`, `:deployments`, `l` |
 | Saved scopes / daily queue / scoped search | `:workspace` / `:daily` / `:inventory` |
 | Application activity / reviewed changes | `:activity` / `:review /path/to/manifest.yaml`, then `b` or `:changeset` |
@@ -98,7 +109,7 @@ and [Hubble measurements](docs/hubble-performance-2026-10-04.md).
 | Reconcile without leaving the UI | `Shift-R`, then confirm |
 | Suspend / resume Flux resource | `Shift-T`, then confirm |
 | Certificate health and expiry | `:certificates all` |
-| Destination / action discovery | `F2` / `Ctrl-O` |
+| Reveal the complete destination | `F2` |
 | Investigation tabs / related resources | `:troubleshoot`, then `1`–`5` / `g` |
 | Compare observations / resource pressure | `:compare` / `:pressure` |
 | Review local manifest / Deployment rollout | `:review /absolute/path.yaml` / `:rollout` |

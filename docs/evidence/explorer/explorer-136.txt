@@ -1,0 +1,34 @@
+ k9+   [RO] CONNECTED ctx:demo-dev ns:apps                                                           metrics:unavailable  F2:destination
+  enter  View   d  Describe   /  Filter Mode   l  Logs   esc  Filter Reset                                   ctrl+o  Actions   ?  Help
+  pods(apps)[22]                                        ──────┃───┃───────┃─┃─  4 flagged    INSPECTOR
+                                                                                             apps/checkout-api-5d9cf56d7b-jz2vf
+    NAME↑                               READY STATUS             RESTARTS AGE
+    account-api-6ff54d5f9-dcpq7         1/1   Running                   0 12h                status       CrashLoopBackOff
+    account-api-6ff54d5f9-hk5jm         1/1   Running                   0 3h4m               ready        0/1
+    account-api-6ff54d5f9-ptc3q         1/1   Running                   0 37m                restarts     7
+    billing-events-68f7466879-hj9pj     1/1   Running                   1 6h32m              age          160m
+    cache-primary-0                     1/1   Running                   0 5h9m               ip           10.42.3.19
+    cache-replica-0                     1/1   Running                   0 22m                node         worker-03
+  > checkout-api-5d9cf56d7b-jz2vf       0/1   CrashLoopBackOff          7 160m               qos          BU
+    checkout-api-5d9cf56d7b-z3jlt       1/1   Running                   0 20m                cpu          n/a
+    currency-worker-945fb7647-zhw2p     1/1   Running                   0 12h                mem          n/a
+    dashboard-655ccfdf7c-xg5sq          1/1   Running                   0 3h4m               account      default
+    email-outbox-5695fcc4f-qcb9p        0/1   ImagePullBackOff          0 37m
+    gateway-7bc6fd7dc4-9mvrk            1/1   Running                   0 5h9m               FLAGGED
+    gateway-7bc6fd7dc4-46fpq            1/1   Running                   0 6h32m              container ready check failed: 0 of 1
+    inventory-db-0                      1/1   Running                   0 22m
+    inventory-sync-688547b779-qpbcc     1/1   Running                   0 160m               INVESTIGATE
+    order-api-5f7cdf68b8-4rqvw          1/1   Running                   0 20m                :troubleshoot   Last termination
+    order-api-5f7cdf68b8-5zfwt          1/1   Running                   0 12h                d   Describe
+    payment-scheduler-29516938-bfwvg    1/1   Running                   0 3h4m               l   Logs
+    product-catalog-767b7c56ff-fjpzz    0/1   ContainerCreating         0 37m                y   YAML
+    recommendation-api-86ff6595cb-cz67b 1/1   Running                   0 6h32m
+    search-indexer-58fd454dc7-z8t9g     0/1   Pending                   0 5h9m
+    session-store-0                     1/1   Running                   0 22m
+
+
+
+
+
+  F4 Hide inspector   F3 Next fault   F5 Previous   Ctrl-Z Faults                  7 / 22
+  <pod>     F1 Resources   : Command   [ ] History   - Last view   Ctrl-E Header   Ctrl-G Path

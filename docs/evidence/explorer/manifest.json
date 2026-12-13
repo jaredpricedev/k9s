@@ -1,0 +1,86 @@
+{
+  "binary_sha256": "99c1a88569b5c1362190a5f84d9b451b6c5609bc941e8d10a5ea03b5efb09ba3",
+  "result": "passed",
+  "captures": [
+    {
+      "file": "explorer-80.png",
+      "expected": [
+        "INSPECTOR",
+        "checkout-api-5d9cf56d7b-jz2vf",
+        "CrashLoopBackOff"
+      ],
+      "source": "actual PTY terminal cells; disposable local API fixture",
+      "color_mode": "true-color",
+      "width": 80,
+      "height": 24,
+      "captured_at": "2026-12-13T00:26:28.818772+00:00"
+    },
+    {
+      "file": "actions-80.png",
+      "expected": [
+        "/ logs",
+        "Logs Previous",
+        "Ctrl-P Pin"
+      ],
+      "source": "actual PTY terminal cells; disposable local API fixture",
+      "color_mode": "true-color",
+      "width": 80,
+      "height": 24,
+      "captured_at": "2026-12-13T00:26:29.602806+00:00"
+    },
+    {
+      "file": "resources-80.png",
+      "expected": [
+        "Workload",
+        "Deployment",
+        "Custom",
+        ":v1/pods"
+      ],
+      "source": "actual PTY terminal cells; disposable local API fixture",
+      "color_mode": "true-color",
+      "width": 80,
+      "height": 24,
+      "captured_at": "2026-12-13T00:26:31.122478+00:00"
+    },
+    {
+      "file": "explorer-136.png",
+      "expected": [
+        "INSPECTOR",
+        "checkout-api-5d9cf56d7b-jz2vf",
+        "CrashLoopBackOff"
+      ],
+      "source": "actual PTY terminal cells; disposable local API fixture",
+      "color_mode": "true-color",
+      "width": 136,
+      "height": 34,
+      "captured_at": "2026-12-13T00:26:33.915693+00:00"
+    },
+    {
+      "file": "actions-136.png",
+      "expected": [
+        "/ logs",
+        "Logs Previous",
+        "Ctrl-P Pin"
+      ],
+      "source": "actual PTY terminal cells; disposable local API fixture",
+      "color_mode": "true-color",
+      "width": 136,
+      "height": 34,
+      "captured_at": "2026-12-13T00:26:34.879278+00:00"
+    },
+    {
+      "file": "resources-136.png",
+      "expected": [
+        "Workload",
+        "Deployment",
+        "Custom",
+        ":v1/pods"
+      ],
+      "source": "actual PTY terminal cells; disposable local API fixture",
+      "color_mode": "true-color",
+      "width": 136,
+      "height": 34,
+      "captured_at": "2026-12-13T00:26:36.537221+00:00"
+    }
+  ]
+}

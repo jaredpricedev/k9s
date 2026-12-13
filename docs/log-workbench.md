@@ -1,3 +1,5 @@
+<!-- Modified for k9+; see NOTICE. -->
+
 # Log workbench
 
 The log workbench turns container logs into selectable entries with runtime time,
@@ -14,6 +16,7 @@ namespace `logging-demo`. Press `?` inside logs for the complete in-place help.
 |---|---|
 | Structured query or raw regex | `/`, expression, Enter |
 | Expand fields and grouped original lines | Enter; Escape returns |
+| Next / previous warning or error | `F3` / `F5` in the entry table |
 | Freeze displayed entries / resume live newest | Arrows, j/k or PageUp; `s` toggles |
 | Raw message columns, still redacted | `o` |
 | Collapse repeats / group stack traces | `b` / `u` |
@@ -37,6 +40,11 @@ namespace `logging-demo`. Press `?` inside logs for the complete in-place help.
 | Toggle display redaction | `d` |
 | Explicitly start a raw recording | Ctrl-R, after any active recording closes |
 | Wrap expanded text / fullscreen | `w` / `f` |
+
+A warning jump wraps within the displayed, filtered entries and skips markers.
+A match freezes the displayed snapshot so the selected entry stays in place
+while collection continues. A search with no match leaves the display mode
+unchanged. Use `s` to resume from a frozen live view.
 
 Shift-C clears the live render ring and returns to the live entry table. The
 active query/noise rules, monotonic entry IDs, source privacy tracking and disk

@@ -1,16 +1,34 @@
+<!-- Modified for k9+; see NOTICE. -->
+
 # Presentation and compact terminals
 
 k9+ uses neutral text for names and values, separate category colors for source identity, and health accents for status. Status words, readiness counts, restart counts and an ASCII `>` selection marker carry meaning even without color. Selected rows keep their status foreground on a subdued surface. Resource identity in the model remains complete when a displayed name is shortened.
 
-![Actual 80×24 Pod table capture in stock true-color mode](evidence/ui-2026-10-04/pods-80x24-stock-true-color.png)
+![80×24 Pod table with the inspector below the selected row](evidence/explorer/explorer-80.png)
 
-This actual PTY capture uses synthetic names and a disposable loopback API fixture. The [12-capture evidence index](evidence/ui-2026-10-04/README.md) includes all three skins, both terminal color modes, full destination panels, raw terminal text and the unchanged manifest. Its recorded binary hash is `a28a1f48b72d255348ad72bc4124d5973cc003a4070520c81743bd668aa57747`; the clean final capture was built from source commit `76ac522ff90ce3ddf25d320e911c55c7720b818a` and includes the queued-filter correction.
+The [explorer captures](evidence/explorer/README.md) show both layouts and both
+pickers on a disposable local API. The [earlier skin captures](evidence/ui-2026-10-04/README.md)
+document the previous layout across three skins and two color modes.
 
 ## Terminal size and actions
 
-`k9s.ui.headerMode` supports `auto` (the default), `compact`, and `full`. Automatic mode displays compact chrome below 120 columns or 34 rows. `Ctrl+E` makes a manual choice that remains in force across resizes. The destination strip stays visible in both modes, in prompts, and while borderless detail/log views expand within the content area. `F2` reveals the complete destination. Compact hints retain complete primary labels and `Ctrl+O` opens searchable actions; `?` opens help. Omitting a hint does not remove its action.
+`k9s.ui.headerMode` supports `auto` (the default), `compact` and `full`. Automatic
+mode keeps resource browsers, details, logs, Hubble, help and views requesting
+compact presentation in the compact header. Other views can show the full
+header at 120 columns and 34 rows. `Ctrl-E` makes a manual choice that survives
+resizes. The destination strip stays visible in prompts and expanded views.
+`F2` reveals the complete destination. The path shares a line with keyboard
+hints and yields to transient messages. Use `Ctrl-G` to toggle the path.
 
-Pod tables reserve full status, readiness and restarts before allocating space to names. Namespace is retained when viewing all namespaces. Metrics, age and node appear when there is room. Names shorten first. `Ctrl+W` restores the complete column set for horizontal inspection, and resizing recovers the initial column position while preserving selected resource identity.
+Pod tables reserve space for status, readiness and restarts. Namespace stays
+visible when viewing all namespaces. Shortened names keep a replica suffix
+when space permits. Age, metrics and node appear as space allows. `Ctrl-W`
+restores all columns for horizontal inspection. Resizing returns to the
+initial column position and keeps the selection.
+
+The [resource explorer](explorer.md) adds an inspector, fault navigation and
+searchable pickers. Press `F1` for resources, `Ctrl-O` for actions or `?` for help.
+Available actions remain accessible when their hints no longer fit.
 
 ## Semantic skin tokens
 

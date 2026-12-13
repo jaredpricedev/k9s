@@ -86,6 +86,15 @@ verification scope. Heuristic redaction is not a confidentiality guarantee.
 Fixtures, historical live checks and current measurements are identified separately;
 automated captures do not establish human operator usability or universal latency.
 
+## Resource explorer
+
+The [terminal workspace](docs/explorer.md) adds a responsive inspector, a
+map of flagged results, shortcuts for faults and log warnings, searchable
+resource and action pickers, and session pins. The inspector uses selected
+table fields and the pickers recheck their targets before dispatch.
+[Terminal captures](docs/evidence/explorer/README.md) and a disposable API
+journey cover wide and narrow layouts.
+
 ## Changed files relative to upstream
 
 The change/release increment adds `internal/review` for explicit local source
@@ -137,6 +146,7 @@ assembled separately for distributions and are not source inventory entries.
 - `docs/evidence-bundles.md`
 - `docs/examples/logging-demo-actions.sh`
 - `docs/examples/logging-demo.yaml`
+- `docs/explorer.md`
 - `docs/filter-performance-2026-10-04.md`
 - `docs/first-run.md`
 - `docs/flux-status-benchmark-2026-09-06.txt`
@@ -377,11 +387,14 @@ assembled separately for distributions and are not source inventory entries.
 - `internal/ui/dialog/transfer.go`
 - `internal/ui/display_width.go`
 - `internal/ui/display_width_test.go`
+- `internal/ui/explorer.go`
+- `internal/ui/explorer_test.go`
 - `internal/ui/flash.go`
 - `internal/ui/flash_test.go`
 - `internal/ui/indicator.go`
 - `internal/ui/indicator_identity_test.go`
 - `internal/ui/indicator_test.go`
+- `internal/ui/key.go`
 - `internal/ui/logo.go`
 - `internal/ui/logo_test.go`
 - `internal/ui/menu.go`
@@ -410,6 +423,7 @@ assembled separately for distributions and are not source inventory entries.
 - `internal/view/action_catalog.go`
 - `internal/view/action_catalog_test.go`
 - `internal/view/action_palette.go`
+- `internal/view/action_palette_test.go`
 - `internal/view/action_registry_fixture_test.go`
 - `internal/view/actions.go`
 - `internal/view/alias_test.go`
@@ -462,6 +476,7 @@ assembled separately for distributions and are not source inventory entries.
 - `internal/view/log_indicator.go`
 - `internal/view/log_indicator_test.go`
 - `internal/view/log_int_test.go`
+- `internal/view/log_navigation.go`
 - `internal/view/log_recording.go`
 - `internal/view/log_recording_lifecycle.go`
 - `internal/view/log_recording_start.go`
@@ -496,12 +511,14 @@ assembled separately for distributions and are not source inventory entries.
 - `internal/view/resource_comparison_test.go`
 - `internal/view/resource_inspector.go`
 - `internal/view/resource_inspector_test.go`
+- `internal/view/resource_picker.go`
 - `internal/view/restart_extender.go`
 - `internal/view/scale_extender.go`
 - `internal/view/screen_dump_test.go`
 - `internal/view/secret_test.go`
 - `internal/view/selected_resource.go`
 - `internal/view/selected_resource_test.go`
+- `internal/view/stream_status_test.go`
 - `internal/view/sts_test.go`
 - `internal/view/svc_test.go`
 - `internal/view/table.go`
@@ -516,6 +533,7 @@ assembled separately for distributions and are not source inventory entries.
 - `scripts/benchmark-performance.py`
 - `scripts/capture-demo.py`
 - `scripts/collect-licenses.py`
+- `scripts/explorer-journeys.py`
 - `scripts/flux-inline-demo.py`
 - `scripts/hubble-latency.py`
 - `scripts/hubble/README.md`
@@ -641,6 +659,20 @@ assembled separately for distributions and are not source inventory entries.
 - `assets/screenshots/flux-overview.png`
 - `assets/screenshots/flux-reconcile.png`
 - `assets/screenshots/flux-relationships.png`
+- `docs/evidence/explorer/README.md`
+- `docs/evidence/explorer/actions-136.png`
+- `docs/evidence/explorer/actions-136.txt`
+- `docs/evidence/explorer/actions-80.png`
+- `docs/evidence/explorer/actions-80.txt`
+- `docs/evidence/explorer/explorer-136.png`
+- `docs/evidence/explorer/explorer-136.txt`
+- `docs/evidence/explorer/explorer-80.png`
+- `docs/evidence/explorer/explorer-80.txt`
+- `docs/evidence/explorer/manifest.json`
+- `docs/evidence/explorer/resources-136.png`
+- `docs/evidence/explorer/resources-136.txt`
+- `docs/evidence/explorer/resources-80.png`
+- `docs/evidence/explorer/resources-80.txt`
 - `docs/evidence/filter-2026-10-04/before-pods-10000.png`
 - `docs/evidence/filter-2026-10-04/before-pods-10000.txt`
 - `docs/evidence/filter-2026-10-04/before.json`

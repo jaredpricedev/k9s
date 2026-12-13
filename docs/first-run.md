@@ -2,12 +2,12 @@
 
 # First investigation
 
-Build from the current default branch using the [README](../README.md), then run
+Build from your checkout using the [README](../README.md), then run
 `./execs/k9plus --readonly --context your-context -n your-namespace`. Configuration
 lives under the k9plus application directories listed by `k9plus info`; the YAML
 root remains `k9s:`. See [migration](migration.md) before copying upstream settings.
 
-The default `master` branch includes every journey below: shared actions and help,
+The following journeys cover shared actions and help,
 retained troubleshooting and workload relationships, log/Hubble workbenches,
 comparison, pressure, diagnostics and portable evidence. Optional integrations
 require their corresponding APIs and permissions.
@@ -20,6 +20,8 @@ Use `F2` for the complete destination, `Ctrl-O` to discover actions, `?` for hel
 | Task | Journey | Evidence and limits |
 | --- | --- | --- |
 | Check the destination | `F2`; read context, namespace, connection, access mode and metrics visibility | The compact strip stays visible during prompts, errors and investigations. |
+| Find a resource type | `F1`, type `pod`, Enter | Discovery includes registered custom resources. Opening a list still requires permission. |
+| Check a flagged Pod | `F3` goes forward, `F5` goes back. Use `F4` to toggle row details. | Jumps stay within the current results. See the [resource explorer](explorer.md) for the meaning of the flags. |
 | Find the next action | `:pods`, select a row, `Ctrl-O`, type a label, Enter | Existing fast keys still work. Unavailable actions explain their prerequisite. |
 | Investigate a failing workload | `:deployments`, select a row, `:troubleshoot`; `g` for related references, Esc to return | Read-only snapshots, namespace-scoped selector matches and UID-scoped retained events. Missing evidence does not establish health. |
 | Follow workload relationships | From an inspector, `g`, select a related resource, Enter; Esc returns | Links state their reference/selector evidence and known UID. Target checks use the original context; Back retains source query and scroll. See [relationships](workload-relationships.md). |

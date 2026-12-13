@@ -1,0 +1,24 @@
+ k9+   [RO] CONNECTED ctx:demo-dev ns:apps   metrics:unavailable  F2:destination
+  enter  View   d  Describe   /  Filter Mode         ctrl+o  Actions   ?  Help
+┌ Resources  demo-dev ─────────────────────────────────────────────────────────┐
+│ / Type to search                                                  21 results │
+│ All  Pinned  Workload  Network  Storage  Config  Cluster  Custom             │
+│                                                                              │
+│ >  Workload  Deployment                                 :apps/v1/deployments │
+│    Workload  Pod                                                    :v1/pods │
+│    Config    Secret                                              :v1/secrets │
+│    Cluster   Namespace                                        :v1/namespaces │
+│    Cluster   Node                                                  :v1/nodes │
+│    Cluster   NodeMetrics                       :metrics.k8s.io/v1beta1/nodes │
+│    Cluster   PodMetrics                         :metrics.k8s.io/v1beta1/pods │
+│    Cluster   SelfSubjectAccessReview   :authorization.k8s.io/v1/selfsubject… │
+│    Custom    Bucket                     :source.toolkit.fluxcd.io/v1/buckets │
+│    Custom    Certificate                    :cert-manager.io/v1/certificates │
+│    Custom    CertificateRequest      :cert-manager.io/v1/certificaterequests │
+│    Custom    Challenge                   :acme.cert-manager.io/v1/challenges │
+│    Custom    ClusterIssuer                :cert-manager.io/v1/clusterissuers │
+│                                                                              │
+│ Open apps/v1/deployments in the current context                              │
+│ Enter Open   Esc Close   Tab Category   Ctrl-P Pin   Ctrl-U Clear            │
+└──────────────────────────────────────────────────────────────────────────────┘
+  <pod>
