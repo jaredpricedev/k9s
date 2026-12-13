@@ -1,0 +1,42 @@
+ k9+   [RO] CONNECTED ctx:default ns:storefront                                                                        CPU 1%  MEM 13%  F2:destination
+  enter  Filter   /  Filter Mode   r  Refresh capacity evidence   tab  Next capacity tab   esc  Back                       ctrl+o  Actions   ?  Help
+Capacity review / storefront
+Captured 01:56:48Z | default
+Read only | partial evidence | 6: sources
+1 Overview  2 Pods  3 Admission  4 Scaling  5 Nodes  6 Evidence  [7 Request fit]
+USAGE / REQUESTS
+17 of 19 visible active Pods have fresh, complete samples.                                                                SECTIONS
+Highest ratio first. A sample above a request is allowed.                                                                   1  Overview
+Use :history-review on a Pod before resizing.                                                                               2  Pods
+                                                                                                                            3  Admission
+[~] storefront/checkout-api-75c8449f9f-wg7sb                                                                                4  Scaling
+    CPU  =...........     4.7%   473664n / 10m                                                                              5  Nodes
+    MEM  ============   196.6%   8052Ki / 4Mi                                                                               6  Evidence
+                                                                                                                          > 7  Request fit
+[~] storefront/payments-api-6946f55d7d-ttcrd
+    CPU  ............     3.3%   332757n / 10m                                                                            RETAINED RECORDS
+    MEM  ============   196.1%   8032Ki / 4Mi                                                                             Pods                   19
+                                                                                                                          Nodes                   3
+[~] storefront/checkout-api-75c8449f9f-pgcv8                                                                              Quotas                  0
+    CPU  ............     3.8%   378957n / 10m                                                                            Limit ranges            0
+    MEM  ============   196.0%   8028Ki / 4Mi                                                                             Autoscalers             0
+                                                                                                                          Recommendations         0
+[~] storefront/payments-api-6946f55d7d-b8bjv                                                                              Source results          8
+    CPU  ............     3.5%   354147n / 10m
+    MEM  ============   196.0%   8028Ki / 4Mi
+
+[~] storefront/checkout-api-75c8449f9f-ngvpn
+    CPU  ............     3.7%   371946n / 10m
+    MEM  ============   195.9%   8024Ki / 4Mi
+
+[~] storefront/account-api-77cd7bb796-xbvj4
+    CPU  ............     3.8%   379376n / 10m
+    MEM  ============   176.7%   7236Ki / 4Mi
+
+[~] storefront/account-api-77cd7bb796-jg8rm
+    CPU  ............     3.5%   348554n / 10m
+    MEM  ============   171.1%   7008Ki / 4Mi
+
+[~] storefront/orders-api-79f4dd8664-fcm87                                                                                F4  Hide summary
+Tab next   r refresh   7 Request fit   / search   F4 summary   Esc back
+  <namespace>   <capacity review>     F1 Resources   F8 Workflows   : Command   - Last view   Ctrl-E Header   Ctrl-G Path

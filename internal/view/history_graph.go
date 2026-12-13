@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"math"
 	"strings"
+	"time"
 
 	"github.com/derailed/k9s/internal/observability"
 )
@@ -19,23 +20,29 @@ func historyGraph(r *observability.Request, samples []observability.Sample, plai
 		return ""
 	}
 	const width = 24
-	var peaks [width]float64
-	var seen [width]bool
-	peak := 0.0
-	count := 0
-	for _, s := range samples {
-		if s.Timestamp.Before(r.Start) || s.Timestamp.After(r.End) || math.IsNaN(s.Value) || math.IsInf(s.Value, 0) || s.Value < 0 {
-			continue
+	peaks := make([]float64, 0, width)
+	const missing = -1.0
+	peak := missing
+	// The collector retains only strictly increasing timestamps. Walk those
+	// samples once, including an observation exactly at End in the last bin.
+	for i := range width {
+		highest := missing
+		end := r.Start.Add(time.Duration(i+1) * span / width)
+		for len(samples) > 0 {
+			s := samples[0]
+			if !s.Timestamp.Before(end) && i < width-1 {
+				break
+			}
+			samples = samples[1:]
+			if s.Timestamp.Before(r.Start) || s.Timestamp.After(r.End) || math.IsNaN(s.Value) || math.IsInf(s.Value, 0) || s.Value < 0 {
+				continue
+			}
+			highest = max(highest, s.Value)
 		}
-		idx := min(width-1, int(float64(s.Timestamp.Sub(r.Start))/float64(span)*width))
-		if !seen[idx] {
-			count++
-		}
-		seen[idx] = true
-		peaks[idx] = max(peaks[idx], s.Value)
-		peak = max(peak, s.Value)
+		peaks = append(peaks, highest)
+		peak = max(peak, highest)
 	}
-	if count == 0 {
+	if peak == missing {
 		return ""
 	}
 	levels := []rune(".▁▂▃▄▅▆▇█")
@@ -44,9 +51,9 @@ func historyGraph(r *observability.Request, samples []observability.Sample, plai
 	}
 	var b strings.Builder
 	b.WriteString("\n  |")
-	for i, v := range peaks {
+	for _, v := range peaks {
 		switch {
-		case !seen[i]:
+		case v == missing:
 			b.WriteByte(' ')
 		case v == 0:
 			b.WriteRune(levels[0])

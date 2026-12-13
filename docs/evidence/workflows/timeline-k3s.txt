@@ -1,0 +1,42 @@
+ k9+   [RO] CONNECTED ctx:default ns:storefront                                                                        CPU 1%  MEM 13%  F2:destination
+  enter  Filter   /  Filter Mode   l  Open Pod logs   r  Refresh snapshot   tab  Next investigation tab                    ctrl+o  Actions   ?  Help
+┌───────────────────────────────────────────── troubleshoot(storefront/payment-worker-774c8d65d7-glfmf) ─────────────────────────────────────────────┐
+│ Pod storefront/payment-worker-774c8d65d7-glfmf · default · node cplane-01                                                                          │
+│ UID 8717f262…0f1e1850 · captured 01:55:40Z · age 0s                                                                                                │
+│ READ ONLY · r refresh · l Pod logs · g related · 6 changes                                                                                         │
+│ [t Timeline]  1 Overview  3 Events  5 Evidence  Tab next                                                                                           │
+│ INCIDENT TIMELINE   11 records   4 flagged                                                                                                         │
+│ Latest first · event counts grouped · partial history                                                                                              │
+│                                                                                                                                                    │
+│ UTC  2026-12-13                                                                                                                                    │
+│ [~] 01:51:29 │ Condition  Ready=False                                                                                                              │
+│              │ ContainersNotReady                                                                                                                  │
+│ [~] 01:51:29 │ Condition  ContainersReady=False                                                                                                    │
+│              │ ContainersNotReady                                                                                                                  │
+│ [~] 01:51:29 │ Prev exit  Error · exit 78  payment-worker                                                                                          │
+│     01:51:28 │ Event      Normal  Pulled  x13                                                                                                      │
+│              │ Container image "busybox:1.37.0" already present on machine and can be accessed by the pod                                          │
+│ [~] 01:51:22 │ Event      Warning  BackOff  x37                                                                                                    │
+│              │ Back-off restarting failed container payment-worker in pod payment-worker-774c8d65d7-glfmf_storefront(8717f262-47f9-4a6c-98b2-9ad6… │
+│     01:36:14 │ Event      Normal  Created  x10                                                                                                     │
+│              │ Container created                                                                                                                   │
+│     01:31:13 │ Event      Normal  Started  x9                                                                                                      │
+│              │ Container started                                                                                                                   │
+│     01:15:31 │ Event      Normal  Scheduled                                                                                                        │
+│              │ Successfully assigned storefront/payment-worker-774c8d65d7-glfmf to cplane-01                                                       │
+│     01:15:31 │ Condition  PodReadyToStartContainers=True                                                                                           │
+│     01:15:31 │ Condition  Initialized=True                                                                                                         │
+│     01:15:31 │ Condition  PodScheduled=True                                                                                                        │
+│                                                                                                                                                    │
+│ 3 Events · 2 Containers · 5 Evidence                                                                                                               │
+│ Reported times can differ across nodes.                                                                                                            │
+│                                                                                                                                                    │
+│                                                                                                                                                    │
+│                                                                                                                                                    │
+│                                                                                                                                                    │
+│                                                                                                                                                    │
+│                                                                                                                                                    │
+│                                                                                                                                                    │
+│                                                                                                                                                    │
+└────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
+                                               😎 INFO: Snapshot retained · r refreshes the observation

@@ -1,0 +1,24 @@
+ k9+   [RO] CONNECTED ctx:demo-dev ns:apps   metrics:unavailable  F2:destination
+  enter  View   d  Describe   /  Filter Mode         ctrl+o  Actions   ?  Help
+┌ Workflows  demo-dev ─────────────────────────────────────────────────────────┐
+│ / Type to search                                                  36 results │
+│ All  Pinned  Triage  Release  Network  Access  Platform  Workspace           │
+│                                                                              │
+│ >  Triage    Investigate a failure                             :troubleshoot │
+│    Triage    Incident timeline                                     :timeline │
+│    Triage    Cluster pulse                                            :pulse │
+│    Triage    Debug CPU and memory                                  :pressure │
+│    Triage    Compare observations                                   :compare │
+│    Triage    Historical usage                                :history-review │
+│    Triage    Capture evidence                                      :evidence │
+│    Release   Trace GitOps ownership                                  :gitops │
+│    Release   Browse Helm releases                                      :helm │
+│    Release   Configuration references                         :config-review │
+│    Release   Compare a manifest                                      :review │
+│    Network   Hubble flows                                            :cilium │
+│    Access    Check permissions                                       :access │
+│                                                                              │
+│ Inspect conditions, container exits and Kubernetes events in one snapshot.   │
+│ Enter Run   Esc Close   Tab Category   Ctrl-P Pin   Ctrl-A Available         │
+└──────────────────────────────────────────────────────────────────────────────┘
+  <pod>

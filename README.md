@@ -18,7 +18,11 @@ Open Pods with **F1** and press **F6** to see placement, readiness, restarts
 and measured usage for the current results. **F7** moves between nodes.
 **F3** and **F5** jump between flagged rows. **F4** toggles the inspector.
 Search for actions with **Ctrl-O** and pin favorites with **Ctrl-P** in
-either picker.
+any picker.
+
+Press **F8** to search 36 workflows. Try **timeline** on a crashing Pod,
+**capacity** then **7** on a Namespace, or **rollout** on a Deployment.
+[Keyboard walkthrough](docs/workflows.md) · [Live K3s captures](docs/evidence/workflows/README.md)
 
 [Watch a K3s recovery](docs/evidence/explorer/recovery.gif) · [Try the lab](docs/explorer.md#try-the-storefront-lab) · [Explore the keyboard workflow](docs/explorer.md)
 

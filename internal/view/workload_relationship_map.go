@@ -30,6 +30,8 @@ type relationshipMap struct {
 	visible                 []int // list row -> original reference index, including UID
 }
 
+func (*relatedPicker) CompactWorkspace() bool { return true }
+
 func relationshipText(text string) string {
 	return strings.Join(strings.Fields(logstream.SafeText(text)), " ")
 }

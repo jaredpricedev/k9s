@@ -1,0 +1,106 @@
+{
+  "binary_sha256": "3536d8a7a8ede050930424075c984b2d92283f4f1b804c695525a2830a1eb123",
+  "result": "passed",
+  "captures": [
+    {
+      "file": "workflows-136.png",
+      "expected": [
+        "Workflows",
+        "Incident timeline",
+        "Cluster pulse"
+      ],
+      "source": "actual PTY terminal cells; disposable local API fixture",
+      "color_mode": "true-color",
+      "width": 136,
+      "height": 34,
+      "captured_at": "2026-12-13T01:54:04.558022+00:00"
+    },
+    {
+      "file": "timeline-136.png",
+      "expected": [
+        "INCIDENT TIMELINE",
+        "FailedScheduling",
+        "OOMKilled"
+      ],
+      "source": "actual PTY terminal cells; disposable local API fixture",
+      "color_mode": "true-color",
+      "width": 136,
+      "height": 34,
+      "captured_at": "2026-12-13T01:54:06.576359+00:00"
+    },
+    {
+      "file": "capacity-136.png",
+      "expected": [
+        "Capacity review",
+        "partial evidence"
+      ],
+      "source": "actual PTY terminal cells; disposable local API fixture",
+      "color_mode": "true-color",
+      "width": 136,
+      "height": 34,
+      "captured_at": "2026-12-13T01:54:09.604128+00:00"
+    },
+    {
+      "file": "yaml-136.png",
+      "expected": [
+        "> spec:",
+        "OUTLINE"
+      ],
+      "source": "actual PTY terminal cells; disposable local API fixture",
+      "color_mode": "true-color",
+      "width": 136,
+      "height": 34,
+      "captured_at": "2026-12-13T01:54:12.369632+00:00"
+    },
+    {
+      "file": "describe-136.png",
+      "expected": [
+        "> Containers:",
+        "OUTLINE"
+      ],
+      "source": "actual PTY terminal cells; disposable local API fixture",
+      "color_mode": "true-color",
+      "width": 136,
+      "height": 34,
+      "captured_at": "2026-12-13T01:54:14.502538+00:00"
+    },
+    {
+      "file": "workflows-80.png",
+      "expected": [
+        "Workflows",
+        "Incident timeline",
+        "Cluster pulse"
+      ],
+      "source": "actual PTY terminal cells; disposable local API fixture",
+      "color_mode": "true-color",
+      "width": 80,
+      "height": 24,
+      "captured_at": "2026-12-13T01:54:16.538762+00:00"
+    },
+    {
+      "file": "timeline-80.png",
+      "expected": [
+        "INCIDENT TIMELINE",
+        "FailedScheduling",
+        "OOMKilled"
+      ],
+      "source": "actual PTY terminal cells; disposable local API fixture",
+      "color_mode": "true-color",
+      "width": 80,
+      "height": 24,
+      "captured_at": "2026-12-13T01:54:18.171920+00:00"
+    },
+    {
+      "file": "capacity-80.png",
+      "expected": [
+        "Capacity review",
+        "partial evidence"
+      ],
+      "source": "actual PTY terminal cells; disposable local API fixture",
+      "color_mode": "true-color",
+      "width": 80,
+      "height": 24,
+      "captured_at": "2026-12-13T01:54:20.122785+00:00"
+    }
+  ]
+}

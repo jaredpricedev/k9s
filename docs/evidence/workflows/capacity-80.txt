@@ -1,0 +1,24 @@
+ k9+   [RO] CONNECTED ctx:demo-dev ns:apps   metrics:unavailable  F2:destination
+  enter  Filter   /  Filter Mode   esc  Back         ctrl+o  Actions   ?  Help
+Capacity review / apps/investigation-api
+Captured 01:54:19Z | demo-dev
+Read only | partial evidence | 6: sources
+[1 Overview]  2 Pods  3 Admission  4 Scaling  5 Nodes  6 Evidence  7 Request fit
+0 Pending Pods | partial evidence
+Requests: CPU 250m | memory 128Mi
+Scheduling reservation: CPU 250m | memory 128Mi
+Reported limits: CPU 1 | memory 256Mi | 2 unset/zero limits
+Usage: N/A (0/1 fresh complete Pods)
+Usage totals cover measured Pods only; missing/stale samples are not zero.
+Scope totals: 1 visible nonterminal Pods (complete).
+
+Next evidence checks
+- Compare Admission and Scaling evidence; no blocker was established in this
+page.
+Node visibility: 1 nodes (complete); review Nodes for allocatable/taints.
+Aggregate resources do not prove schedulability. No free-CPU estimate is made.
+History: not configured; observed usage is a current sample, not a trend.
+
+
+Tab next   r refresh   7 Request fit   / search   F4 summary   Esc back
+              INFO: Snapshot retained · r refreshes the observation

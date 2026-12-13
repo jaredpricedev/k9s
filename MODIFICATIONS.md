@@ -100,6 +100,14 @@ The Pod board maps placement, sampled resource usage and recent changes
 in the current results. A disposable storefront example reproduces the
 three failure modes shown in the live K3s terminal captures.
 
+## Workflow navigation and evidence
+
+The [workflow finder](docs/workflows.md) groups built-in commands by task.
+The redesign adds a retained incident timeline, request and sample comparisons,
+a map of observed traffic, section navigation and source-aware layouts for
+specialist reviews. [Terminal evidence](docs/evidence/workflows/README.md)
+separates the live K3s exercise from tests using a disposable local API.
+
 ## Changed files relative to upstream
 
 The change/release increment adds `internal/review` for explicit local source
@@ -181,6 +189,7 @@ assembled separately for distributions and are not source inventory entries.
 - `docs/superpowers/specs/2026-09-06-flux-review-design.md`
 - `docs/superpowers/specs/2026-09-06-log-workbench.md`
 - `docs/validation-2026-10-04.md`
+- `docs/workflows.md`
 - `docs/workload-relationships.md`
 
 ### Command-line entry points
@@ -198,6 +207,8 @@ assembled separately for distributions and are not source inventory entries.
 - `internal/capacity/collect_test.go`
 - `internal/capacity/deadline_test.go`
 - `internal/capacity/render.go`
+- `internal/capacity/request_fit.go`
+- `internal/capacity/request_fit_test.go`
 - `internal/capacity/resources.go`
 - `internal/capacity/resources_test.go`
 - `internal/capacity/types.go`
@@ -428,6 +439,7 @@ assembled separately for distributions and are not source inventory entries.
 - `internal/ui/table_layout_test.go`
 - `internal/ui/table_literal_test.go`
 - `internal/ui/table_test.go`
+- `internal/ui/tree.go`
 - `internal/ui/types.go`
 - `internal/view/action_catalog.go`
 - `internal/view/action_catalog_test.go`
@@ -439,6 +451,7 @@ assembled separately for distributions and are not source inventory entries.
 - `internal/view/alias_test.go`
 - `internal/view/app.go`
 - `internal/view/app_test.go`
+- `internal/view/backup_review.go`
 - `internal/view/browser.go`
 - `internal/view/browser_filter_queue_test.go`
 - `internal/view/browser_session.go`
@@ -446,31 +459,50 @@ assembled separately for distributions and are not source inventory entries.
 - `internal/view/capability_diagnostics_test.go`
 - `internal/view/cert_manager.go`
 - `internal/view/cert_manager_test.go`
+- `internal/view/change_set_render.go`
+- `internal/view/change_set_test.go`
 - `internal/view/clipboard.go`
 - `internal/view/cluster_info.go`
 - `internal/view/cluster_info_test.go`
 - `internal/view/cm_test.go`
 - `internal/view/command.go`
+- `internal/view/configuration_review.go`
 - `internal/view/container_test.go`
 - `internal/view/context_test.go`
 - `internal/view/cronjob.go`
 - `internal/view/cronjob_test.go`
+- `internal/view/daily_workspace.go`
+- `internal/view/daily_workspace_inspector.go`
+- `internal/view/daily_workspace_inspector_test.go`
+- `internal/view/daily_workspace_render.go`
+- `internal/view/desired_review.go`
+- `internal/view/desired_review_render.go`
 - `internal/view/details.go`
 - `internal/view/dir_test.go`
+- `internal/view/document.go`
+- `internal/view/document_test.go`
 - `internal/view/dp_test.go`
 - `internal/view/ds_test.go`
 - `internal/view/env.go`
 - `internal/view/evidence_bundle.go`
 - `internal/view/evidence_bundle_test.go`
 - `internal/view/exec.go`
+- `internal/view/fleet_workspace.go`
+- `internal/view/fleet_workspace_test.go`
 - `internal/view/flux.go`
 - `internal/view/flux_test.go`
+- `internal/view/gitops_review.go`
 - `internal/view/header_layout_test.go`
 - `internal/view/help.go`
 - `internal/view/help_test.go`
+- `internal/view/history_graph.go`
+- `internal/view/history_graph_test.go`
+- `internal/view/history_review.go`
 - `internal/view/hubble.go`
 - `internal/view/hubble_actions.go`
 - `internal/view/hubble_detail.go`
+- `internal/view/hubble_map.go`
+- `internal/view/hubble_map_test.go`
 - `internal/view/hubble_resource.go`
 - `internal/view/hubble_resource_test.go`
 - `internal/view/hubble_table.go`
@@ -482,7 +514,14 @@ assembled separately for distributions and are not source inventory entries.
 - `internal/view/inspection_links_test.go`
 - `internal/view/inspection_tls.go`
 - `internal/view/inspection_tls_form.go`
+- `internal/view/investigation_overview.go`
+- `internal/view/investigation_timeline.go`
+- `internal/view/investigation_timeline_test.go`
+- `internal/view/job_review_render.go`
+- `internal/view/job_review_test.go`
 - `internal/view/live_view.go`
+- `internal/view/local_sessions.go`
+- `internal/view/local_sessions_test.go`
 - `internal/view/log.go`
 - `internal/view/log_indicator.go`
 - `internal/view/log_indicator_test.go`
@@ -499,12 +538,15 @@ assembled separately for distributions and are not source inventory entries.
 - `internal/view/log_workbench_style.go`
 - `internal/view/log_workbench_test.go`
 - `internal/view/logger.go`
+- `internal/view/maintenance_review.go`
 - `internal/view/native_relationship_guard.go`
 - `internal/view/native_relationship_guard_test.go`
+- `internal/view/network_review.go`
 - `internal/view/ns_test.go`
 - `internal/view/operation_runner.go`
 - `internal/view/operation_runner_test.go`
 - `internal/view/operations_integration_test.go`
+- `internal/view/operator_review.go`
 - `internal/view/pf_test.go`
 - `internal/view/pod.go`
 - `internal/view/pod_test.go`
@@ -513,6 +555,10 @@ assembled separately for distributions and are not source inventory entries.
 - `internal/view/priorityclass_test.go`
 - `internal/view/pulse.go`
 - `internal/view/pulse_metrics_test.go`
+- `internal/view/pulse_render.go`
+- `internal/view/pulse_render_test.go`
+- `internal/view/pulse_session.go`
+- `internal/view/pulse_trend.go`
 - `internal/view/pvc_test.go`
 - `internal/view/rbac_test.go`
 - `internal/view/reference_test.go`
@@ -525,6 +571,11 @@ assembled separately for distributions and are not source inventory entries.
 - `internal/view/resource_inspector_test.go`
 - `internal/view/resource_picker.go`
 - `internal/view/restart_extender.go`
+- `internal/view/review_navigator.go`
+- `internal/view/rollout_review.go`
+- `internal/view/rollout_review_outcome.go`
+- `internal/view/rollout_review_render.go`
+- `internal/view/rollout_review_test.go`
 - `internal/view/scale_extender.go`
 - `internal/view/screen_dump_test.go`
 - `internal/view/secret_test.go`
@@ -536,8 +587,17 @@ assembled separately for distributions and are not source inventory entries.
 - `internal/view/table.go`
 - `internal/view/table_filter.go`
 - `internal/view/table_filter_test.go`
+- `internal/view/workflows.go`
+- `internal/view/workflows_test.go`
+- `internal/view/workload_relationship_map.go`
+- `internal/view/workload_relationship_map_test.go`
 - `internal/view/workload_relationships.go`
 - `internal/view/workload_relationships_test.go`
+- `internal/view/xray.go`
+- `internal/view/xray_navigation.go`
+- `internal/view/xray_navigation_test.go`
+- `internal/view/xray_session.go`
+- `internal/view/yaml.go`
 - `internal/view/yaml_test.go`
 
 ### Reproduction and license tooling
@@ -556,6 +616,7 @@ assembled separately for distributions and are not source inventory entries.
 - `scripts/skin-journeys.py`
 - `scripts/terminal-requirements.txt`
 - `scripts/test_collect_licenses.py`
+- `scripts/workflow-journeys.py`
 
 ### Recorded screenshots, traces and performance evidence
 
@@ -766,3 +827,27 @@ assembled separately for distributions and are not source inventory entries.
 - `docs/evidence/validation-2026-10-04/workspace-followup-race.txt`
 - `docs/evidence/validation-2026-10-04/workspace-followup.txt`
 - `docs/evidence/validation-2026-10-04/workspace.txt`
+- `docs/evidence/workflows/README.md`
+- `docs/evidence/workflows/capacity-136.png`
+- `docs/evidence/workflows/capacity-136.txt`
+- `docs/evidence/workflows/capacity-80.png`
+- `docs/evidence/workflows/capacity-80.txt`
+- `docs/evidence/workflows/describe-136.png`
+- `docs/evidence/workflows/describe-136.txt`
+- `docs/evidence/workflows/manifest.json`
+- `docs/evidence/workflows/release-k3s.png`
+- `docs/evidence/workflows/release-k3s.txt`
+- `docs/evidence/workflows/storefit-k3s.png`
+- `docs/evidence/workflows/storefit-k3s.txt`
+- `docs/evidence/workflows/timeline-136.png`
+- `docs/evidence/workflows/timeline-136.txt`
+- `docs/evidence/workflows/timeline-80.png`
+- `docs/evidence/workflows/timeline-80.txt`
+- `docs/evidence/workflows/timeline-k3s.png`
+- `docs/evidence/workflows/timeline-k3s.txt`
+- `docs/evidence/workflows/workflows-136.png`
+- `docs/evidence/workflows/workflows-136.txt`
+- `docs/evidence/workflows/workflows-80.png`
+- `docs/evidence/workflows/workflows-80.txt`
+- `docs/evidence/workflows/yaml-136.png`
+- `docs/evidence/workflows/yaml-136.txt`
