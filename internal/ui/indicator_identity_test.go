@@ -66,3 +66,17 @@ func TestCompactMemoryTrendUsesPreviousMemory(t *testing.T) {
 	require.NotContains(t, text, "[red")
 	require.NotContains(t, text, "[green")
 }
+
+func TestCompactContextKeepsClusterSuffix(t *testing.T) {
+	cfg := mock.NewMockConfig(t)
+	full := "arn:aws:eks:us-east-1:123456789012:cluster/shared-production-east1"
+	cfg.K9s.UI.ProductionContexts = []string{full}
+	indicator := NewStatusIndicator(NewApp(cfg, ""), config.NewStyles())
+	indicator.current = &model.ClusterMeta{Context: full, Connected: true}
+	for _, width := range []int{64, 80, 136} {
+		text := indicator.identityText(width)
+		require.Contains(t, text, "east1")
+		require.Contains(t, text, "F2")
+		require.Contains(t, text, "PRODUCTION")
+	}
+}

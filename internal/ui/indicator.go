@@ -162,23 +162,40 @@ func (s *StatusIndicator) identityText(width int) string {
 	if metrics != "" {
 		remaining -= 2
 	}
+	destinationWidth := runewidth.StringWidth(context) + runewidth.StringWidth(namespace)
 	brand := ""
-	if !s.app.Config.K9s.IsLogoless() && !s.app.Config.K9s.IsHeadless() && remaining >= 20 {
+	if !s.app.Config.K9s.IsLogoless() && !s.app.Config.K9s.IsHeadless() && remaining >= 20 && remaining >= destinationWidth+7 {
 		brand = fmt.Sprintf("[%s:%s:b] k9+ [-:-:-]  ", ReadableTag(p.Canvas, p.Focus), p.Focus)
 		remaining -= 7
 	}
 	reveal := ""
-	if remaining >= len("  F2:destination")+12 {
+	if remaining >= len("  F2:destination")+max(12, destinationWidth) {
 		reveal = "  " + badge("F2:destination", p.Focus)
 		remaining -= len("  F2:destination")
+	} else if remaining >= 14 {
+		reveal = "  " + badge("F2", p.Focus)
+		remaining -= 4
 	}
 	remaining = max(2, remaining)
 	nsWidth := min(runewidth.StringWidth(namespace), max(remaining/3, remaining-runewidth.StringWidth(context)))
 	nsWidth = min(remaining-1, max(1, nsWidth))
-	left := brand + prefix + badge("ctx:"+Truncate(context, remaining-nsWidth), p.Text) + " " + badge("ns:"+Truncate(namespace, nsWidth), p.Category)
+	left := brand + prefix + badge("ctx:"+compactDestination(context, remaining-nsWidth), p.Text) + " " + badge("ns:"+compactDestination(namespace, nsWidth), p.Category)
 	right := badge(metrics, p.Muted) + reveal
 	gap := max(0, width-tview.TaggedStringWidth(left+right))
 	return left + strings.Repeat(" ", gap) + right
+}
+
+// Contexts such as EKS ARNs share a long prefix. Keep the identifying end
+// visible, using F2 for the complete destination.
+func compactDestination(name string, width int) string {
+	if runewidth.StringWidth(name) <= width {
+		return name
+	}
+	if width < 10 {
+		return runewidth.TruncatePrefix(name, width, "…")
+	}
+	prefix := runewidth.Truncate(name, min(8, width/3), "")
+	return prefix + runewidth.TruncatePrefix(name, width-runewidth.StringWidth(prefix), "…")
 }
 
 // FullDestination exposes the complete local destination, including long names.

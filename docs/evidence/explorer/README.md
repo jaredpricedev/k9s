@@ -19,6 +19,11 @@ It uses temporary application directories and its own kubeconfig. These
 checks cover a fixture and do not measure human performance or live-cluster
 behavior.
 
+The current journey also opens and cancels Kill and Delete with a hidden
+marked Pod in a separate write-enabled terminal. Its disposable API rejects
+writes and the test checks the request journal for unexpected mutations.
+This check was added after the six read-only captures below were recorded.
+
 ## Reproduce
 
 Captured 2026-12-13 UTC from source commit

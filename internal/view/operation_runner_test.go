@@ -343,3 +343,29 @@ func TestOperationRetriesOnlyExplicitConflict(t *testing.T) {
 		t.Fatal("ambiguous write retried", err, attempts)
 	}
 }
+
+func TestMarkedTargetCannotTransferToReplacement(t *testing.T) {
+	const originalUID = "marked-uid"
+	old := dao.MetaAccess
+	dao.MetaAccess = dao.NewMeta()
+	t.Cleanup(func() { dao.MetaAccess = old })
+	v := NewBrowser(client.PodGVR)
+	table := v.GetTable()
+	table.SetModel(&mockTableModel{})
+	table.SetCell(1, 0, tview.NewTableCell("api").SetReference("ns/api"))
+	table.Select(1, 0)
+	table.MarkUID = func(string) string { return originalUID }
+	table.ToggleMark()
+	table.expectedTarget = &SelectedResourceTarget{GVR: client.PodGVR, Context: "dev", Namespace: "ns", Name: "api", UID: "replacement"}
+	paths := table.GetSelectedItems()
+	if len(paths) != 1 || !table.IsMarked("ns/api") {
+		t.Fatal("missing mark")
+	}
+	if targets, err := captureOperationTargets(v, "dev", paths); err == nil || len(targets) != 0 {
+		t.Fatal("a mark followed a different UID", targets)
+	}
+	table.expectedTarget.UID = originalUID
+	if targets, err := captureOperationTargets(v, "dev", paths); err != nil || len(targets) != 1 || targets[0].UID != originalUID {
+		t.Fatal("the original marked target should still be available", err, selectedResourceForPath(v, "dev", paths[0]))
+	}
+}

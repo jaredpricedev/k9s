@@ -90,12 +90,58 @@ def journey(binary, output, api, width, height):
             terminal.close()
 
 
+class MarkedPodHandler(skins.journeys.InvestigationHandler):
+    """Advertise delete and journal any attempted writes without accepting them."""
+
+    def reply(self, obj):
+        for resource in obj.get("resources", []):
+            if resource.get("name") == "pods":
+                resource["verbs"].append("delete")
+        super().reply(obj)
+
+
+def marked_pod_journey(binary):
+    api = skins.journeys.InvestigationAPI()
+    api.RequestHandlerClass = MarkedPodHandler
+    workloads(api)
+    threading.Thread(target=api.serve_forever, daemon=True).start()
+    demo.COLS, demo.ROWS = 120, 34
+    try:
+        with tempfile.TemporaryDirectory(prefix="k9plus-marked-") as directory:
+            terminal = demo.Terminal(binary, directory, api.server_port, command="pods apps", flags=[])
+            try:
+                def expect(keys, *required):
+                    if keys:
+                        terminal.keys(keys, .2)
+                    skins.wait_for(terminal, ["[RW]", *required])
+
+                expect("", "4 flagged", NAMES[0])
+                expect(" " + F3, "1 marked", "7 / 22")
+                expect("\x1a", "1 marked (1 hidden)", "FAULTS ONLY")
+                expect("\x0fkill", "Actions  1 marked (1 hidden)  apps/" + NAMES[0])
+                expect("\x10\x15\t", "1 result", "Kill")
+                expect("\r", "Confirm Kill", NAMES[0], "1 marked outside", "Cancel")
+                expect("\x1b", "F1 Resources")
+                expect("\x04", "Delete pods apps/" + NAMES[0], "1 marked outside")
+                expect("\x1b", "F1 Resources")
+            finally:
+                terminal.close()
+        writes = [r for r in api.requests if r["method"] in ("DELETE", "PUT", "PATCH")]
+        if writes:
+            raise AssertionError(f"Unconfirmed writes: {writes}")
+    finally:
+        api.stopped.set()
+        api.shutdown()
+        api.server_close()
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--binary", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
     args.output.mkdir(parents=True, exist_ok=True)
+    marked_pod_journey(args.binary.resolve())
     api = skins.journeys.JourneyAPI()
     workloads(api)
     threading.Thread(target=api.serve_forever, daemon=True).start()

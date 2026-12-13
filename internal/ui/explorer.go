@@ -22,7 +22,7 @@ const explorerStatus = "STATUS"
 // embedded tables keep their own presentation and selection semantics.
 type explorer struct {
 	enabled, automatic, open bool
-	hasChecks                bool
+	hasChecks, loadFailed    bool
 	faults                   []int // one-based indexes in the sorted, rendered projection
 	side, below              int
 }
@@ -30,6 +30,18 @@ type explorer struct {
 func (t *Table) EnableExplorer() {
 	t.explorer = explorer{enabled: true, automatic: true}
 	t.SetBorder(false)
+}
+
+func (t *Table) SetLoadFailed(failed bool) {
+	t.explorer.loadFailed = failed
+}
+
+func (t *Table) InspectorAvailability() string {
+	_, _, w, h := t.GetRect()
+	if w < 42 || h < 12 {
+		return "Inspector needs 42 columns and 12 content rows"
+	}
+	return ""
 }
 
 // ToggleInspector changes this browser's preference, including across resizes.
@@ -60,6 +72,32 @@ func (t *Table) FaultAvailability() string {
 		return "No faults in the current results"
 	}
 	return ""
+}
+
+// MarkCounts compares marks against the exact projection on screen, including
+// faults-only mode and a previous valid query retained during filter editing.
+func (t *Table) MarkCounts() (marked, hidden int) {
+	for path := range t.marks {
+		if t.renderedFilter != nil {
+			if _, found := t.renderedFilter.FindRow(path); found {
+				continue
+			}
+		}
+		hidden++
+	}
+	return t.marks.Len(), hidden
+}
+
+func (t *Table) MarkSummary() string {
+	marked, hidden := t.MarkCounts()
+	if marked == 0 {
+		return ""
+	}
+	summary := fmt.Sprintf("%d marked", marked)
+	if hidden > 0 {
+		summary += fmt.Sprintf(" (%d hidden)", hidden)
+	}
+	return summary
 }
 
 // JumpFault follows the same VALID field as Ctrl-Z without modifying the query,
@@ -96,33 +134,12 @@ func (t *Table) drawExplorer(sc tcell.Screen) {
 	if selected > offset && selected <= count && selected-offset < rows {
 		washLine(sc, x, top+selected-offset, main, p.Selected.Color())
 	}
-	title := t.GetTitle()
-	tview.Print(sc, title, x+1, y, main-2, tview.AlignLeft, p.Text.Color())
-	used := tview.TaggedStringWidth(title) + 3
-	var summary string
-	if t.toast {
-		summary = "FAULTS ONLY"
-	} else if e.hasChecks {
-		summary = fmt.Sprintf("%d flagged", len(e.faults))
-	}
-	if marked := t.marks.Len(); marked > 0 {
-		summary = strings.TrimSpace(fmt.Sprintf("%d marked   %s", marked, summary))
-	}
-	if summary != "" && main-used >= len(summary)+2 {
-		color := p.Muted
-		if len(e.faults) > 0 || t.toast {
-			color = p.Warning
-		}
-		tview.Print(sc, "[::b]"+summary, x+used, y, main-used-2, tview.AlignRight, color.Color())
-		room := main - used - len(summary) - 5
-		if e.hasChecks && !t.toast && count > 1 && room >= 8 {
-			width := min(26, room, count)
-			t.drawFaultMap(sc, x+main-len(summary)-4-width, y, width, count, selected)
-		}
-	}
+	t.drawExplorerTitle(sc, x, y, main, count, selected)
 	if count == 0 && rows >= 4 {
 		message, tip := "No resources in this view", ": command    F2 destination"
 		switch {
+		case e.loadFailed:
+			message, tip = "Resource list unavailable", "Ctrl-R  Retry    F2  Destination"
 		case t.renderedFilter == nil:
 			message, tip = "Waiting for the first observation…", ""
 		case t.toast:
@@ -141,7 +158,9 @@ func (t *Table) drawExplorer(sc tcell.Screen) {
 	tview.Print(sc, position, left, footer, main-4, tview.AlignRight, p.Muted.Color())
 	room := main - 6 - len(position)
 	hint := "F4 Inspector"
-	if e.side+e.below > 0 {
+	if t.InspectorAvailability() != "" {
+		hint = "F4 Needs space"
+	} else if e.side+e.below > 0 {
 		hint = "F4 Hide inspector"
 	}
 	if e.hasChecks && room >= len(hint)+16 {
@@ -158,6 +177,46 @@ func (t *Table) drawExplorer(sc tcell.Screen) {
 		t.drawInspector(sc, x+main, y, e.side, h)
 	} else if e.below > 0 {
 		t.drawInspector(sc, x, footer+1, w, e.below)
+	}
+}
+
+func (t *Table) drawExplorerTitle(sc tcell.Screen, x, y, main, count, selected int) {
+	e, p := &t.explorer, t.styles.Semantic()
+	title := t.GetTitle()
+	titleWidth := main - 2
+	var summary string
+	if e.loadFailed {
+		summary = "LOAD FAILED"
+	} else if t.toast {
+		summary = "FAULTS ONLY"
+	} else if e.hasChecks {
+		summary = fmt.Sprintf("%d flagged", len(e.faults))
+	}
+	if e.loadFailed {
+		titleWidth = max(1, main-len(summary)-5)
+	}
+	if marks := t.MarkSummary(); marks != "" {
+		if len(marks)+len(summary)+14 > main {
+			summary = ""
+		}
+		summary = strings.TrimSpace(marks + "   " + summary)
+		titleWidth = max(1, main-len(summary)-5)
+	}
+	tview.Print(sc, title, x+1, y, titleWidth, tview.AlignLeft, p.Text.Color())
+	used := min(titleWidth, tview.TaggedStringWidth(title)) + 3
+	if summary != "" && main-used >= len(summary)+2 {
+		color := p.Muted
+		if e.loadFailed {
+			color = p.Failure
+		} else if len(e.faults) > 0 || t.toast {
+			color = p.Warning
+		}
+		tview.Print(sc, "[::b]"+summary, x+used, y, main-used-2, tview.AlignRight, color.Color())
+		room := main - used - len(summary) - 5
+		if e.hasChecks && !e.loadFailed && !t.toast && count > 1 && room >= 8 {
+			width := min(26, room, count)
+			t.drawFaultMap(sc, x+main-len(summary)-4-width, y, width, count, selected)
+		}
 	}
 }
 

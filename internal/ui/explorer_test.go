@@ -124,3 +124,55 @@ func TestExplorerWithoutChecksDoesNotInferHealth(t *testing.T) {
 	table.JumpFault(false)
 	require.Equal(t, id, table.GetSelectedItem())
 }
+
+func TestExplorerMarksKeepIdentityAndShowHiddenCount(t *testing.T) {
+	table := newExplorerFixture(t)
+	uid := "uid-before"
+	table.MarkUID = func(_ string) string { return uid }
+	table.Select(3, 0)
+	id := table.GetSelectedItem()
+	table.ToggleMark()
+	uid = "uid-after"
+	table.Select(1, 0)
+	table.SpanMark()
+	require.Equal(t, "3 marked", table.MarkSummary())
+	original, ok := table.MarkedUID(id)
+	require.True(t, ok)
+	require.Equal(t, "uid-before", original)
+	table.ToggleToast()
+	require.Equal(t, "3 marked (2 hidden)", table.MarkSummary())
+	screen := tcell.NewSimulationScreen("UTF-8")
+	require.NoError(t, screen.Init())
+	t.Cleanup(screen.Fini)
+	for _, width := range []int{40, 80, 136} {
+		screen.SetSize(width, 24)
+		table.SetRect(0, 0, width, 24)
+		table.Draw(screen)
+		frame := layoutScreenText(screen, width, 24)
+		require.Contains(t, frame, "3 marked (2 hidden)")
+		require.Contains(t, frame, ">*")
+	}
+	table.ClearMarks()
+	_, ok = table.MarkedUID(id)
+	require.False(t, ok)
+}
+
+func TestExplorerFailureAndSplitPaneGuidance(t *testing.T) {
+	table := newExplorerFixture(t)
+	table.CmdBuff().SetText("no-results", "", true)
+	table.Filter("no-results")
+	table.SetLoadFailed(true)
+	screen := tcell.NewSimulationScreen("UTF-8")
+	require.NoError(t, screen.Init())
+	t.Cleanup(screen.Fini)
+	screen.SetSize(40, 12)
+	table.SetRect(0, 0, 40, 12)
+	table.Draw(screen)
+	frame := layoutScreenText(screen, 40, 12)
+	require.Contains(t, frame, "Resource list unavailable")
+	require.Contains(t, frame, "Ctrl-R")
+	require.NotEmpty(t, table.InspectorAvailability())
+	table.SetLoadFailed(false)
+	table.Draw(screen)
+	require.Contains(t, layoutScreenText(screen, 40, 12), "No matches")
+}

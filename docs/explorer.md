@@ -43,12 +43,34 @@ layouts need at least 42 columns and 12 rows of content to show a stacked
 pane. **Ctrl-E** toggles the full header and **Ctrl-G** toggles the path.
 See [terminal sizing and skins](presentation.md).
 
+## Review the target before a change
+
+**Space** marks a row. **Ctrl-Space** marks the range from an existing mark
+to the cursor, including both endpoints. A `>*` cursor is also marked.
+Filtering or jumping to a fault keeps the marks. The header shows how many
+are hidden by the current results. `Ctrl-\` clears all marks.
+
+When marks exist, check the **Ctrl-O** title as you move between actions.
+For example, Describe follows the cursor, while Delete and Kill act on the
+marked set. For a single mark the title names the target even when a filter
+hides it. Review the confirmation and use **PgUp** and **PgDn** to inspect
+long lists of targets.
+
+**Ctrl-K** on Pods now asks for confirmation before requesting deletion
+with a one-second grace period. **Esc** cancels. If Kubernetes replaces a
+marked Pod with another Pod of the same name, the guarded operation stops.
+Clear the marks and review the current objects before selecting them again.
+
 ## Find and pin a command
 
 **F1** searches resource kinds, short names and API paths from local discovery.
 It includes registered custom resources whose API advertises list support.
 Discovery can succeed even if your account cannot list those objects. Opening
 a result uses the same navigation and permission checks as a typed command.
+Exact kinds, short names and API paths take priority over partial matches
+even when those matches are pinned. When installed custom resources share
+a plural name, the table title includes the API group and version.
+A failed initial load keeps the target visible. Press `Ctrl-R` to retry.
 
 **Ctrl-O** searches the current view's actions. Unavailable actions explain
 what is missing. **Ctrl-A** toggles the available-only filter. Each picker

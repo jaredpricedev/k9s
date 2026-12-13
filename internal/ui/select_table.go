@@ -17,6 +17,8 @@ type SelectTable struct {
 	model             Tabular
 	selectedFn        func(string) string
 	marks             sets.Set[string]
+	markedUIDs        map[string]string
+	MarkUID           func(string) string
 	selFgColor        tcell.Color
 	selBgColor        tcell.Color
 	semanticSelection bool
@@ -129,11 +131,13 @@ func (s *SelectTable) selectionChanged(r, c int) {
 // ClearMarks delete all marked items.
 func (s *SelectTable) ClearMarks() {
 	s.marks.Clear()
+	clear(s.markedUIDs)
 }
 
 // DeleteMark delete a marked item.
 func (s *SelectTable) DeleteMark(k string) {
 	s.marks.Delete(k)
+	delete(s.markedUIDs, k)
 }
 
 // ToggleMark toggles marked row.
@@ -143,9 +147,9 @@ func (s *SelectTable) ToggleMark() {
 		return
 	}
 	if s.marks.Has(sel) {
-		s.marks.Delete(s.GetSelectedItem())
+		s.DeleteMark(sel)
 	} else {
-		s.marks.Insert(sel)
+		s.addMark(sel)
 	}
 
 	if cell := s.GetCell(s.GetSelectedRowIndex(), 0); cell != nil {
@@ -196,18 +200,38 @@ func (s *SelectTable) markRange(prev, curr int) {
 	if prev > curr {
 		prev, curr = curr, prev
 	}
-	for i := prev + 1; i <= curr; i++ {
+	for i := prev; i <= curr; i++ {
 		id, ok := s.GetRowID(i)
 		if !ok {
 			break
 		}
-		s.marks.Insert(id)
+		s.addMark(id)
 		cell := s.GetCell(s.GetSelectedRowIndex(), 0)
 		if cell == nil {
 			break
 		}
 		s.SetSelectedStyle(tcell.StyleDefault.Foreground(cell.BackgroundColor).Background(cell.Color).Attributes(tcell.AttrBold))
 	}
+}
+
+// Bind each new mark to its original object, including marks added by a range.
+// A range overlapping an old mark must never silently adopt a replacement.
+func (s *SelectTable) addMark(path string) {
+	if s.marks.Has(path) {
+		return
+	}
+	if s.MarkUID != nil {
+		if s.markedUIDs == nil {
+			s.markedUIDs = make(map[string]string)
+		}
+		s.markedUIDs[path] = s.MarkUID(path)
+	}
+	s.marks.Insert(path)
+}
+
+func (s *SelectTable) MarkedUID(path string) (string, bool) {
+	uid, ok := s.markedUIDs[path]
+	return uid, ok
 }
 
 // IsMarked returns true if this item was marked.

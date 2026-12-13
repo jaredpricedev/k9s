@@ -49,6 +49,7 @@ func (a *App) resourceCatalog() []ui.ActionDescriptor {
 		}
 		entries = append(entries, ui.ActionDescriptor{
 			ID: "jump." + command, Category: category, Label: label, Shortcut: ":" + command, Discoverable: true,
+			SearchTerms: append([]string{meta.Kind, meta.SingularName, gvr.R(), command}, meta.ShortNames...),
 			Handler: func(*tcell.EventKey) *tcell.EventKey {
 				a.gotoResource(command, "", true, true)
 				return nil

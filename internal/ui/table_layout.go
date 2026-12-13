@@ -22,7 +22,7 @@ const tableReadyColumn, tableRestartsColumn = "READY", "RESTARTS"
 type tablePresentation struct {
 	canvas, selected, text, healthy, warning, failure, progress, unknown tcell.Color
 	focus                                                                tcell.Color
-	marker, deltaPrefix                                                  string
+	marker, markedCursor, deltaPrefix                                    string
 	selectedColors                                                       map[tcell.Color]tcell.Color
 }
 
@@ -46,6 +46,7 @@ func (t *Table) resolvePresentation(styles *config.Styles) {
 		focusName = fmt.Sprintf("#%06x", focus.Hex())
 	}
 	v.marker = fmt.Sprintf("[%s::b]> [-::]", focusName)
+	v.markedCursor = fmt.Sprintf("[%s::b]>*[-::]", focusName)
 	v.deltaPrefix = fmt.Sprintf("[%s::b]", p.Progress.String())
 }
 
@@ -93,7 +94,13 @@ func (t *Table) fitColumns(data *model1.TableData, pads MaxyPad) {
 	}
 	reserve("STATUS", available["STATUS"])
 	reserve(tableReadyColumn, available[tableReadyColumn])
-	reserve(tableRestartsColumn, available[tableRestartsColumn])
+	identityBudget := 9
+	if available["NAMESPACE"] > 0 {
+		identityBudget += 1 + min(16, max(9, width/7))
+	}
+	if remaining >= identityBudget+available[tableRestartsColumn]+1 {
+		reserve(tableRestartsColumn, available[tableRestartsColumn])
+	}
 	// Namespace remains visible when viewing all namespaces. Names and scopes
 	// elide before the state, with the full identity available in detail.
 	if available["NAMESPACE"] > 0 {
@@ -200,6 +207,7 @@ func (t *Table) Draw(screen tcell.Screen) {
 	if selected >= rowOffset+height {
 		rowOffset = max(0, selected-height+1)
 	}
+	rowOffset = min(rowOffset, max(0, t.GetRowCount()-height))
 	t.SetOffset(rowOffset, colOffset)
 	p := &t.presentation
 	t.SetSelectable(false, false)
@@ -226,9 +234,14 @@ func (t *Table) Draw(screen tcell.Screen) {
 			saved = append(saved, savedCell{cell, cell.Text, cell.Color, cell.BackgroundColor, cell.Attributes})
 			if col == 0 {
 				marker := "  "
-				if row == selected {
+				id, ok := t.GetRowID(row)
+				marked := ok && t.IsMarked(id)
+				switch {
+				case row == selected && marked:
+					marker = p.markedCursor
+				case row == selected:
 					marker = p.marker
-				} else if id, ok := t.GetRowID(row); ok && t.IsMarked(id) {
+				case marked:
 					marker = "* "
 				}
 				cell.Text = marker + cell.Text

@@ -155,8 +155,16 @@ func TestLogWarningJumpsRespectPresentedScope(t *testing.T) {
 	seedWorkbench(w)
 	require.True(t, w.follow)
 	require.Equal(t, uint64(3), w.selected)
+	w.notice = "Use ? for help"
+	first := w.table.GetCell(1, 0)
 	w.key(tcell.NewEventKey(tcell.KeyF3, 0, tcell.ModNone))
 	require.False(t, w.follow)
+	require.Same(t, first, w.table.GetCell(1, 0), "jump must reuse displayed cells")
+	for _, width := range []int{80, 120} {
+		frame := drawnText(t, w, width, 20)
+		require.Contains(t, frame, "F3/F5")
+		require.Contains(t, frame, "s resume")
+	}
 	require.Equal(t, uint64(2), w.selected)
 	w.ingest([]logstream.Entry{logstream.Parse(logstream.Source{Pod: "a", Container: "main"}, time.Now(), "level=error msg=later")})
 	w.flush()

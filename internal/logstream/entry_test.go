@@ -101,3 +101,22 @@ func TestClusterProvenance(t *testing.T) {
 		t.Fatal("cluster was not sanitized")
 	}
 }
+
+func TestRawKubernetesSeverity(t *testing.T) {
+	for input, expected := range map[string]string{
+		"E1213 11:44:00.990122       1 runtime.go:145] Failed to list pods": levelError,
+		"W1213 11:44:00.991122       1 node.go:181] unable to connect":      levelWarn,
+		"F0115 12:34:56.000123   19121 main.go:12] exit":                    levelFatal,
+		"[WARN] retry":                levelWarn,
+		"ERROR: database unavailable": levelError,
+		"processing ERROR response":   "",
+		"WARNINGS disabled":           "",
+		"E1213 hello":                 "",
+		"level=info msg=ERROR":        levelInfo,
+	} {
+		e := Parse(Source{}, time.Time{}, input)
+		if e.Level != expected || e.Raw != input {
+			t.Errorf("input %q got level %q, want %q", input, e.Level, expected)
+		}
+	}
+}

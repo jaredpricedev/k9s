@@ -143,6 +143,11 @@ func captureOperationTargets(v ResourceViewer, contextName string, paths []strin
 	targets := make([]SelectedResourceTarget, 0, len(paths))
 	for _, path := range paths {
 		target := selectedResourceForPath(v, contextName, path)
+		if t := v.GetTable(); t != nil && t.Table != nil {
+			if uid, marked := t.MarkedUID(path); marked && (uid == "" || string(target.UID) != uid) {
+				return nil, fmt.Errorf("marked identity changed or unavailable for %s. Clear marks and select again", path)
+			}
+		}
 		if target.UnavailableReason == "" && target.UID == "" {
 			target.UnavailableReason = fmt.Sprintf("identity unavailable for %s; refresh and confirm again", path)
 		}

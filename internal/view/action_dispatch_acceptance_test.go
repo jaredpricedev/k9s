@@ -60,9 +60,11 @@ func actionDispatchAcceptanceAgreement(t *testing.T, app *App, key tcell.Key, la
 	require.True(t, ok)
 	var descriptor ui.ActionDescriptor
 	found := false
-	for _, item := range actionCatalog(owner, app) {
+	catalog := actionCatalog(owner, app)
+	for i := range catalog {
+		item := &catalog[i]
 		if item.Key == key && item.Label == label {
-			descriptor, found = item, true
+			descriptor, found = *item, true
 			break
 		}
 	}

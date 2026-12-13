@@ -50,6 +50,9 @@ func TestPaletteGroupsPinsAndLiveAvailability(t *testing.T) {
 	p = app.Content.GetPrimitive(actionsCommand).(*actionPalette)
 	key(tcell.KeyTab)
 	require.Len(t, p.entries, 1)
+	disabled = ""
+	key(tcell.KeyEnter)
+	require.Zero(t, calls, "an action shown as disabled must never dispatch until reopened")
 	key(tcell.KeyCtrlA)
 	require.Empty(t, p.entries)
 	key(tcell.KeyEnter)
@@ -86,4 +89,20 @@ func TestPaletteKeepsQueryLiteralAndExplainsDisabledSelection(t *testing.T) {
 		}
 	}
 	p.close()
+}
+
+func TestResourcePickerExactTermsOutrankPinnedPartialMatch(t *testing.T) {
+	app := NewApp(mock.NewMockConfig(t))
+	pod := ui.ActionDescriptor{ID: "jump.v1/pods", Label: "Pod  (po)", Shortcut: ":v1/pods", Category: "Workload", Discoverable: true, SearchTerms: []string{"Pod", "po", "pods", "v1/pods"}}
+	metrics := ui.ActionDescriptor{ID: "jump.metrics.k8s.io/v1beta1/pods", Label: "PodMetrics", Shortcut: ":metrics.k8s.io/v1beta1/pods", Category: "Cluster", Discoverable: true, SearchTerms: []string{"PodMetrics", "pods"}}
+	app.actionPins = map[actionPin]bool{{metrics.ID, metrics.Shortcut}: true}
+	p := &actionPalette{Picker: NewPicker(), app: app, resources: true, tabs: resourceTabs, catalog: []ui.ActionDescriptor{pod, metrics}}
+	p.refresh()
+	require.Equal(t, metrics.ID, p.entries[0].action.ID)
+	for _, q := range []string{"PoD", "PO", "pods", "v1/pods", ":v1/pods"} {
+		p.query = q
+		p.refresh()
+		require.NotEmpty(t, p.entries)
+		require.Equal(t, pod.ID, p.entries[0].action.ID, q)
+	}
 }

@@ -31,9 +31,13 @@ func (w *logWorkbench) jumpWarning(reverse bool) {
 		if entry.Marker != nil || logstream.Severity(entry.Level) < logstream.Severity("warn") {
 			continue
 		}
+		live := !w.frozenSet && w.mode != modeHistory
 		w.freeze()
 		w.selected = entry.ID
-		w.render()
+		w.table.Select(idx+1, 0)
+		if live {
+			w.renderFrame(true)
+		}
 		return
 	}
 }
@@ -47,7 +51,7 @@ func (w *logWorkbench) warningAvailability() string {
 			return ""
 		}
 	}
-	return "No warnings or errors in the visible log results"
+	return "No warning or error levels detected in the displayed entries"
 }
 
 func (w *logWorkbench) logNavigationKey(key tcell.Key) bool {

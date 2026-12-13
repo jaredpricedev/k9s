@@ -5,10 +5,12 @@ package view
 import (
 	"context"
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 	"unicode"
 
+	"github.com/derailed/k9s/internal/client"
 	"github.com/derailed/k9s/internal/config"
 	"github.com/derailed/k9s/internal/model"
 	"github.com/derailed/k9s/internal/ui"
@@ -96,12 +98,14 @@ func (p *actionPalette) refresh() {
 		if action.UnavailableReason != "" {
 			label += " · " + action.UnavailableReason
 		}
-		if !actionMatches(label, query) {
+		exact := query != "" && (strings.EqualFold(action.Label, query) || strings.EqualFold(action.Shortcut, query) ||
+			slices.ContainsFunc(action.SearchTerms, func(term string) bool { return strings.EqualFold(term, query) }))
+		if !exact && !actionMatches(label, query) {
 			continue
 		}
 		rank := 3
 		switch {
-		case query != "" && (strings.EqualFold(action.Label, query) || strings.EqualFold(action.Shortcut, query)):
+		case exact:
 			rank = 0
 		case pinned:
 			rank = 1
@@ -123,6 +127,9 @@ func (p *actionPalette) refresh() {
 		}
 		if p.resources && len(p.catalog) == 0 {
 			message = "No listable resources discovered. Check F2 and :connection."
+		}
+		if p.tab > 1 && query == "" {
+			message = "No results in " + tab + ". Tab changes category."
 		}
 		if tab == "Pinned" && query == "" {
 			message = "No pins here. Use Ctrl-P to pin a result."
@@ -187,6 +194,21 @@ func (p *actionPalette) Draw(screen tcell.Screen) {
 	if p.target.Err() != nil {
 		identity = p.owner.Name()
 	}
+	if resource, ok := p.owner.(ResourceViewer); ok && !p.resources && resource.GetTable() != nil {
+		t := resource.GetTable()
+		if marks := t.MarkSummary(); marks != "" {
+			identity = "Cursor " + identity
+			if i := p.GetCurrentItem(); i >= 0 && i < len(p.entries) {
+				switch strings.ToLower(p.entries[i].action.Label) {
+				case client.DeleteVerb, "kill", "trigger", "drain", "cordon", "uncordon", "scale", "restart", "copy", "copy namespace":
+					identity = marks
+					if n, _ := t.MarkCounts(); n == 1 {
+						identity += "  " + t.GetSelectedItems()[0]
+					}
+				}
+			}
+		}
+	}
 	if p.resources {
 		title, identity = "Resources", p.contextName
 	}
@@ -194,6 +216,9 @@ func (p *actionPalette) Draw(screen tcell.Screen) {
 	p.SetTitleColor(config.ReadableForeground(s.Focus.Color(), bg))
 	top, bottom := 3, 3
 	if h < 12 {
+		top, bottom = 2, 2
+	}
+	if h < 8 {
 		top, bottom = 1, 1
 	}
 	if h < 5 {
@@ -203,7 +228,7 @@ func (p *actionPalette) Draw(screen tcell.Screen) {
 	p.formatRows(width, h-top-bottom-2)
 	p.List.Draw(screen)
 	if top > 0 {
-		p.drawControls(screen, x, y, width, h, top == 3)
+		p.drawControls(screen, x, y, width, h, top >= 2)
 	}
 }
 
@@ -365,12 +390,18 @@ func (p *actionPalette) invoke(i int) {
 		return
 	}
 	action := *p.entries[i].action
+	if !action.Available() {
+		p.app.Flash().Warn(action.UnavailableReason)
+		return
+	}
 	// Recompute availability by stable ID before executing. A disabled entry is
 	// explanatory and keeps the palette open; it can never run its handler.
 	found := false
-	for _, current := range p.currentCatalog() {
+	catalog := p.currentCatalog()
+	for j := range catalog {
+		current := &catalog[j]
 		if current.ID == action.ID && current.Shortcut == action.Shortcut {
-			action, found = current, true
+			action, found = *current, true
 			break
 		}
 	}
@@ -385,7 +416,7 @@ func (p *actionPalette) invoke(i int) {
 	if action.RequiresSelection {
 		current := actionTarget(p.owner, p.app.Config.ActiveContextName())
 		if p.app.Config.ActiveContextName() != p.contextName || current.GVR != p.target.GVR ||
-			current.Path() != p.target.Path() || (p.target.UID != "" && current.UID != p.target.UID) ||
+			current.Path() != p.target.Path() || current.UID != p.target.UID ||
 			current.UnavailableReason != p.target.UnavailableReason {
 			p.app.Flash().Err(fmt.Errorf("context or selection changed; reopen actions"))
 			return

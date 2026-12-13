@@ -93,7 +93,9 @@ map of flagged results, shortcuts for faults and log warnings, searchable
 resource and action pickers, and session pins. The inspector uses selected
 table fields and the pickers recheck their targets before dispatch.
 [Terminal captures](docs/evidence/explorer/README.md) and a disposable API
-journey cover wide and narrow layouts.
+journey cover wide and narrow layouts. Operator testing added hidden-mark
+warnings, marked UID checks, explicit confirmation for Pod Kill, exact API
+matching, durable load errors and Kubernetes log severity detection.
 
 ## Changed files relative to upstream
 
@@ -401,6 +403,7 @@ assembled separately for distributions and are not source inventory entries.
 - `internal/ui/menu_test.go`
 - `internal/ui/message_modal.go`
 - `internal/ui/message_modal_test.go`
+- `internal/ui/modal_form.go`
 - `internal/ui/modal_list.go`
 - `internal/ui/modal_list_test.go`
 - `internal/ui/padding.go`
@@ -422,6 +425,7 @@ assembled separately for distributions and are not source inventory entries.
 - `internal/ui/types.go`
 - `internal/view/action_catalog.go`
 - `internal/view/action_catalog_test.go`
+- `internal/view/action_dispatch_acceptance_test.go`
 - `internal/view/action_palette.go`
 - `internal/view/action_palette_test.go`
 - `internal/view/action_registry_fixture_test.go`
@@ -495,6 +499,7 @@ assembled separately for distributions and are not source inventory entries.
 - `internal/view/operation_runner_test.go`
 - `internal/view/operations_integration_test.go`
 - `internal/view/pf_test.go`
+- `internal/view/pod.go`
 - `internal/view/pod_test.go`
 - `internal/view/pressure.go`
 - `internal/view/pressure_test.go`

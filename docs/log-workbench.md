@@ -88,9 +88,12 @@ runtime timestamp display and `L` horizontal column lock remain available.
 
 ## Queries and noise
 
-JSON objects and logfmt are parsed per entry. Mixed or malformed lines remain raw
-text; a format sample never permanently disables parsing. Application timestamps
-remain separate from Kubernetes runtime timestamps.
+JSON objects and logfmt are parsed per entry. Other lines retain their raw
+text. Standard Kubernetes klog headers and leading uppercase severity tokens
+such as `[WARN]`, `ERROR:` and `FATAL` also supply a level for filtering
+and warning jumps. A mention of an error in the middle of a message does
+not assign a level. Application timestamps remain separate from Kubernetes
+runtime timestamps.
 
 Examples for the filter prompt:
 

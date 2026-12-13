@@ -262,7 +262,9 @@ func workspaceActions(app *App) []ui.ActionDescriptor {
 
 func actionCatalogHints(owner actionOwner, app *App) model.MenuHints {
 	var hints model.MenuHints
-	for _, item := range actionCatalog(owner, app) {
+	catalog := actionCatalog(owner, app)
+	for i := range catalog {
+		item := &catalog[i]
 		if !item.Discoverable {
 			continue
 		}
@@ -321,7 +323,9 @@ func (a *App) openPalette(event *tcell.EventKey, resources bool) *tcell.EventKey
 func sharedActionHelp(actions *ui.KeyActions, actionContext ui.ActionContext) string {
 	var text strings.Builder
 	category := ""
-	for _, item := range ui.DescribeActions(actions, actionContext) {
+	catalog := ui.DescribeActions(actions, actionContext)
+	for i := range catalog {
+		item := &catalog[i]
 		if !item.Discoverable {
 			continue
 		}

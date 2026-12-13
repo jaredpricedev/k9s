@@ -102,10 +102,22 @@ func (b *Browser) Init(ctx context.Context) error {
 	}
 	b.SetReadOnly(b.app.Config.IsReadOnly())
 	b.SetNoIcon(b.app.Config.K9s.UI.NoIcons)
-	b.SetFullGVR(b.app.Config.K9s.UI.UseFullGVRTitle)
+	fullTitle := b.app.Config.K9s.UI.UseFullGVRTitle
+	if (dao.IsCRD(b.meta) || b.GVR().G() == client.PmxGVR.G()) && !fullTitle {
+		for _, other := range dao.MetaAccess.AllGVRs() {
+			if other.R() == b.GVR().R() && other.String() != b.GVR().String() {
+				fullTitle = true
+				break
+			}
+		}
+	}
+	b.SetFullGVR(fullTitle)
 
 	if !dao.IsK9sMeta(b.meta) {
 		b.EnableExplorer()
+		b.MarkUID = func(path string) string {
+			return string(selectedResourceForPath(b, b.app.Config.ActiveContextName(), path).UID)
+		}
 		b.bindExplorer(b.Actions())
 	}
 	b.bindKeys(b.Actions())
@@ -157,6 +169,8 @@ func (b *Browser) suggestFilter() model.SuggestionFunc {
 }
 
 func (b *Browser) bindExplorer(actions *ui.KeyActions) {
+	// Retry must also work when the initial watch never returned any rows.
+	actions.Add(tcell.KeyCtrlR, ui.NewKeyAction("Refresh", b.refreshCmd, false))
 	for key, label := range map[tcell.Key]string{tcell.KeyF3: "Next fault", tcell.KeyF5: "Previous fault"} {
 		action := ui.NewKeyAction(label, func(*tcell.EventKey) *tcell.EventKey {
 			if reason := b.FaultAvailability(); reason != "" {
@@ -169,10 +183,16 @@ func (b *Browser) bindExplorer(actions *ui.KeyActions) {
 		action.Availability = b.FaultAvailability
 		actions.Add(key, action)
 	}
-	actions.Add(tcell.KeyF4, ui.NewKeyAction("Toggle inspector", func(*tcell.EventKey) *tcell.EventKey {
-		b.ToggleInspector()
+	inspector := ui.NewKeyAction("Toggle inspector", func(*tcell.EventKey) *tcell.EventKey {
+		if reason := b.InspectorAvailability(); reason != "" {
+			b.App().Flash().Info(reason)
+		} else {
+			b.ToggleInspector()
+		}
 		return nil
-	}, false))
+	}, false)
+	inspector.Availability = b.InspectorAvailability
+	actions.Add(tcell.KeyF4, inspector)
 }
 
 func (b *Browser) bindKeys(aa *ui.KeyActions) {
@@ -211,9 +231,14 @@ func (b *Browser) Start() {
 	b.mx.Unlock()
 	listener.model.AddListener(listener)
 	b.Table.Start()
+	if !dao.IsK9sMeta(b.meta) {
+		b.UpdateTitle()
+		b.SetLoadFailed(false)
+	}
 	b.CmdBuff().AddListener(b)
 	generation, source := listener.generation, listener.model
 	if err := source.Watch(b.prepareContext()); err != nil {
+		b.SetLoadFailed(true)
 		go func() {
 			time.Sleep(500 * time.Millisecond)
 			b.app.QueueUpdateDraw(func() {
@@ -322,6 +347,7 @@ func (b *Browser) BufferActive(state bool, _ model.BufferKind) {
 		}
 		b.setUpdating(true)
 		defer b.setUpdating(false)
+		b.SetLoadFailed(false)
 		b.UpdateUI(cdata, mdata)
 		if b.GetRowCount() > 1 {
 			b.App().filterHistory.Push(b.CmdBuff().GetText())
@@ -418,6 +444,7 @@ func (b *Browser) tableNoData(mdata *model1.TableData, generation uint64, source
 		}
 		b.refreshActions()
 		cdata := b.Update(mdata, hasMetrics)
+		b.SetLoadFailed(false)
 		b.UpdateUI(cdata, mdata)
 		b.restoreSessionSelection()
 	})
@@ -472,6 +499,7 @@ func (b *Browser) tableLoadFailed(err error, generation uint64, source ui.Tabula
 		if !b.watchCurrent(generation, source) {
 			return
 		}
+		b.SetLoadFailed(true)
 		b.app.Flash().Err(err)
 		b.App().ClearStatus(false)
 	})
@@ -608,10 +636,8 @@ func (b *Browser) deleteCmd(evt *tcell.EventKey) *tcell.EventKey {
 		msg := fmt.Sprintf("Delete %s %s?", b.GVR().R(), selections[0])
 		if len(selections) > 1 {
 			msg = fmt.Sprintf("Delete %d marked %s?", len(selections), b.GVR())
-			if hidden := b.countHiddenMarks(selections); hidden > 0 {
-				msg += fmt.Sprintf(" (%d currently hidden by filter)", hidden)
-			}
 		}
+		msg += hiddenMarkWarning(b.GetTable())
 		if !dao.IsK8sMeta(b.meta) {
 			b.simpleDelete(selections, msg)
 			return nil
@@ -622,19 +648,11 @@ func (b *Browser) deleteCmd(evt *tcell.EventKey) *tcell.EventKey {
 	return nil
 }
 
-// countHiddenMarks returns the number of marked items not visible in the current filtered view.
-func (b *Browser) countHiddenMarks(selections []string) int {
-	if b.CmdBuff().Empty() {
-		return 0
+func hiddenMarkWarning(t *Table) string {
+	if _, hidden := t.MarkCounts(); hidden > 0 {
+		return fmt.Sprintf("\nWarning: %d marked outside the current results", hidden)
 	}
-	filtered := b.GetTable().GetFilteredData()
-	var hidden int
-	for _, sel := range selections {
-		if _, ok := filtered.FindRow(sel); !ok {
-			hidden++
-		}
-	}
-	return hidden
+	return ""
 }
 
 func (b *Browser) describeCmd(evt *tcell.EventKey) *tcell.EventKey {
