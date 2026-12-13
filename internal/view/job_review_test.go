@@ -275,7 +275,7 @@ func TestJobReviewRefreshInvalidatesDisappearedSelectionAndDestination(t *testin
 	v.moveSelection(tcell.NewEventKey(tcell.KeyRune, 'j', tcell.ModNone), 1)
 	priorUID := v.selectedRunUID
 	next := review.NewJobReviewSnapshot(jobReviewTestSource(), []*unstructured.Unstructured{
-		jobReviewTestRun("replacement", "new-run-uid", jobReviewTestUID),
+		jobReviewTestRun("replacement-job", "new-run-uid", jobReviewTestUID),
 	}, nil, nil, v.target.Context, time.Now())
 	v.acceptSnapshot(next, nil)
 	require.NotEqual(t, priorUID, v.selectedRunUID)
@@ -291,4 +291,27 @@ func TestJobReviewRefreshInvalidatesDisappearedSelectionAndDestination(t *testin
 	require.Zero(t, reads, "changed destination cannot refresh through the old client")
 	require.Contains(t, v.podLogsReason(), "Destination changed")
 	require.Same(t, next, v.snapshot)
+}
+
+func TestJobReviewHistoryAndPodOwnerUseVerifiedEvidence(t *testing.T) {
+	v := jobReviewViewFixture(t)
+	retries, active, held := int64(3), int64(1), true
+	runs := []review.JobRun{
+		{Conditions: []review.JobRunCondition{{Type: "Complete", Status: "True"}}},
+		{Conditions: []review.JobRunCondition{{Type: "Failed", Status: "True"}}},
+		{Active: &active}, {Suspended: &held}, {Failed: &retries},
+	}
+	require.Contains(t, jobRunHistory(runs, 76), "+!~s?", "failed attempts alone do not establish failure")
+	require.Empty(t, jobRunHistory(runs, 36))
+	frame := drawnText(t, v, 80, 24)
+	require.Contains(t, frame, "History  !!")
+	v.selectTab(1)
+	require.Contains(t, drawnText(t, v, 80, 24), "STARTED (UTC)")
+	v.selectTab(2)
+	frame = drawnText(t, v, 80, 24)
+	require.Contains(t, frame, "Owner Job   backup-current")
+	require.Contains(t, frame, "l logs")
+	v.snapshot.Pods[0].JobUID = "unknown-uid"
+	v.render()
+	require.NotContains(t, drawnText(t, v, 80, 24), "Owner Job   backup-current")
 }

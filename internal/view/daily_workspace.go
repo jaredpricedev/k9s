@@ -78,7 +78,9 @@ type dailyWorkspace struct {
 	reader                                 dynamic.Interface
 	collect                                func(context.Context, dynamic.Interface, workspace.Scope, time.Time) workspace.Snapshot
 	originalCapture                        func(*tcell.EventKey) *tcell.EventKey
-	viewportWidth                          int
+	viewportWidth, viewportHeight          int
+	paneWidth                              int
+	findingsByRef                          map[string][]int
 	displayColumns                         []int
 }
 
@@ -113,7 +115,7 @@ func newDailyWorkspace(a *App, store workspace.Store, mode, query string) *daily
 	w.footer.SetDynamicColors(true).SetWrap(false)
 	w.prompt.SetLabel("Search (tokens; kind:/ns:/name:/status:): ").SetText(query)
 	w.AddItem(w.header, 4, 0, false).AddItem(w.table, 0, 1, true).AddItem(w.detail, 3, 0, false).AddItem(w.footer, 1, 0, false)
-	w.SetBorder(true).SetTitle(" Daily workspace ")
+	w.SetBorder(false)
 	w.table.SetInputCapture(w.key)
 	w.table.SetSelectionChangedFunc(func(int, int) { w.renderDetail() })
 	w.prompt.SetDoneFunc(func(key tcell.Key) {
@@ -229,10 +231,12 @@ func (w *dailyWorkspace) StylesChanged(styles *config.Styles) {
 	w.SetBackgroundColor(canvas).SetBorderColor(p.Muted.Color()).SetBorderFocusColor(p.Focus.Color()).SetTitleColor(p.Focus.Color())
 	w.table.SetBackgroundColor(canvas)
 	w.table.SetSelectedStyle(tcell.StyleDefault.Background(p.Selected.Color()).Foreground(config.ReadableForeground(text, p.Selected.Color())).Bold(true))
-	for _, v := range []*tview.TextView{w.header, w.detail, w.footer} {
+	for _, v := range []*tview.TextView{w.header, w.footer} {
 		v.SetBackgroundColor(canvas)
 		v.SetTextColor(text)
 	}
+	w.detail.SetBackgroundColor(p.Panel.Color())
+	w.detail.SetTextColor(config.ReadableForeground(text, p.Panel.Color()))
 	w.prompt.SetFieldBackgroundColor(p.Panel.Color()).SetFieldTextColor(text).SetLabelColor(p.Focus.Color())
 	w.render()
 }
@@ -272,6 +276,7 @@ func (w *dailyWorkspace) makeActions() *ui.KeyActions {
 		{ui.KeyShiftJ, "Job outcomes and schedule", true},
 		{ui.KeyV, "Selected row details", true},
 		{tcell.KeyTab, "Next workspace tab", true},
+		{tcell.KeyBacktab, "Previous workspace tab", false},
 		{tcell.KeyEscape, dailyWorkspaceBackLabel, false},
 	} {
 		key := item.key
@@ -341,8 +346,12 @@ func (w *dailyWorkspace) key(e *tcell.EventKey) *tcell.EventKey {
 	case e.Rune() == 'r':
 		w.refresh()
 		return nil
-	case e.Key() == tcell.KeyTab:
-		w.setMode(dailyWorkspaceModes[(w.tabIndex()+1)%len(dailyWorkspaceModes)])
+	case e.Key() == tcell.KeyTab || e.Key() == tcell.KeyBacktab:
+		step := 1
+		if e.Key() == tcell.KeyBacktab {
+			step = -1
+		}
+		w.setMode(dailyWorkspaceModes[(w.tabIndex()+step+len(dailyWorkspaceModes))%len(dailyWorkspaceModes)])
 		return nil
 	case e.Rune() == 'v':
 		return w.showRowDetailsKey()
@@ -422,6 +431,7 @@ func (w *dailyWorkspace) setMode(mode string) {
 	}
 	w.tabQueries[w.mode] = w.query
 	w.tabSelections[w.mode] = w.selectedKey()
+	w.rows = nil // Selection callbacks must never interpret the previous tab's columns.
 	w.mode = mode
 	w.query = w.tabQueries[mode]
 	if mode != dailyWorkspaceScopesMode && w.scope.Name != "" {
@@ -601,6 +611,7 @@ func (w *dailyWorkspace) useScope(name string) {
 		w.query = ""
 		w.tabQueries = make(map[string]string)
 		w.tabSelections = make(map[string]string)
+		w.rows = nil
 		w.mode = scope.Layout
 		if w.mode == "" {
 			w.mode = dailyWorkspaceQueueMode

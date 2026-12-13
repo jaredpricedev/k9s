@@ -4,8 +4,8 @@ package view
 
 import (
 	"context"
+	"fmt"
 	"strings"
-	"time"
 
 	"github.com/derailed/k9s/internal/client"
 	"github.com/derailed/k9s/internal/config"
@@ -35,6 +35,8 @@ type fleetWorkspace struct {
 	failure                         string
 	header, footer                  *tview.TextView
 	width, height                   int
+	differencesOnly                 bool
+	comparison                      fleetComparison
 }
 
 func (c *Command) fleetCommand(line string) {
@@ -124,14 +126,23 @@ func (v *fleetWorkspace) Init(ctx context.Context) error {
 	v.SetBorder(false).SetBorderPadding(0, 0, 0, 0)
 	v.app.Styles.RemoveListener(v.Details)
 	v.app.Styles.AddListener(v)
-	v.header = tview.NewTextView().SetWrap(false)
-	v.footer = tview.NewTextView().SetWrap(false)
+	v.header = tview.NewTextView().SetWrap(false).SetDynamicColors(true)
+	v.footer = tview.NewTextView().SetWrap(false).SetDynamicColors(true)
 	v.Flex.Clear().SetDirection(tview.FlexRow).AddItem(v.header, 3, 0, false).AddItem(v.text, 0, 1, true).AddItem(v.footer, 1, 0, false)
 	v.actions.Add(ui.KeyR, ui.NewKeyAction("Refresh two-context facts", func(event *tcell.EventKey) *tcell.EventKey {
 		if v.cmdBuff.IsActive() {
 			return event
 		}
 		v.refresh()
+		return nil
+	}, true))
+	v.actions.Add(ui.KeyD, ui.NewKeyAction("Show differences and unknowns", func(event *tcell.EventKey) *tcell.EventKey {
+		if v.cmdBuff.IsActive() {
+			return event
+		}
+		v.differencesOnly = !v.differencesOnly
+		v.render()
+		v.text.ScrollToBeginning()
 		return nil
 	}, true))
 	v.render()
@@ -225,6 +236,7 @@ func (v *fleetWorkspace) accept(snapshot *fleet.Snapshot, err error) {
 			}
 		}
 		v.snapshot = snapshot
+		v.comparison = compareFleetFacts(snapshot)
 		if v.scope.PrimaryUID == "" && len(snapshot.Observations[0].Facts) > 0 {
 			v.scope.PrimaryUID = snapshot.Observations[0].UID
 			v.target.UID = v.scope.PrimaryUID
@@ -250,31 +262,57 @@ func (v *fleetWorkspace) chrome() {
 	if width <= 0 {
 		width = 80
 	}
-	state := "Read only | named GETs | pending"
+	p := v.app.Styles.Semantic()
+	state, accent := "Read only | named GETs | pending", p.Progress
 	if v.snapshot != nil {
-		state = "API facts | independent coverage | " + v.snapshot.CapturedAt.UTC().Format("15:04:05Z")
+		state, accent = v.comparison.summary(width), p.Text
+		if width >= 80 && !v.snapshot.CapturedAt.IsZero() {
+			state += "   " + v.snapshot.CapturedAt.UTC().Format("15:04:05Z")
+		}
+		if v.snapshot.MayAlias() {
+			state, accent = "Same API and namespace UID. These contexts may alias one cluster.", p.Warning
+		}
 	}
 	if v.loading {
-		state = "Refreshing | prior facts retained"
+		state, accent = "Refreshing two named workloads", p.Progress
 	}
 	if v.failure != "" {
-		state = v.failure
+		state, accent = v.failure, p.Warning
 	}
 	if !v.destinationCurrent() {
-		state = retainedDestinationChanged
+		state, accent = retainedDestinationChanged, p.Warning
 	}
-	lines := []string{"Fleet facts / " + v.target.Path(), v.scope.Contexts[0] + " <> " + v.scope.Contexts[1], state}
-	for i, line := range lines {
-		lines[i] = tview.Escape(ui.Truncate(line, width))
+	title := "Fleet facts / " + v.target.Path()
+	if width >= 80 {
+		title += "   " + v.scope.GVR.Resource
 	}
-	v.header.SetText(strings.Join(lines, "\n"))
-	v.footer.SetText(tview.Escape(ui.Truncate("r refresh  / search  Esc back", width)))
-	styles := v.app.Styles.Semantic()
+	left, right := orNA(v.scope.Contexts[0]), orNA(v.scope.Contexts[1])
+	limit := (width - 17) / 2
+	names := "A  " + ui.Truncate(left, limit) + "     B  " + ui.Truncate(right, limit)
+	v.header.SetText(strings.Join([]string{
+		workspaceHeading(ui.Truncate(title, width), p.Focus, p.Panel),
+		workspaceHeading(names, p.Category, p.Panel),
+		workspaceHeading(ui.Truncate(state, width), accent, p.Panel),
+	}, "\n"))
+	mode := "d differences + unknowns"
+	if v.differencesOnly {
+		mode = "d all fields"
+	}
+	hints := mode + "   r refresh   / search   Esc back"
+	if width < len(hints) {
+		mode = "d diff"
+		if v.differencesOnly {
+			mode = "d all"
+		}
+		hints = mode + "  r refresh  / search  Esc back"
+	}
+	v.footer.SetText(workspaceHeading(hints, p.Focus, p.Panel))
 	for _, item := range []*tview.TextView{v.header, v.footer} {
-		item.SetBackgroundColor(styles.Panel.Color())
-		item.SetTextColor(styles.Text.Color())
+		item.SetBackgroundColor(p.Panel.Color())
+		item.SetTextColor(config.ReadableForeground(p.Text.Color(), p.Panel.Color()))
 	}
 }
+
 func (v *fleetWorkspace) render() {
 	if v.header == nil {
 		return
@@ -282,7 +320,7 @@ func (v *fleetWorkspace) render() {
 	v.chrome()
 	body := "Loading two explicit named reads..."
 	if v.snapshot != nil {
-		body = fleetText(v.snapshot, v.width)
+		body = v.comparison.text(v.snapshot, v.width, v.differencesOnly)
 	} else if v.failure != "" {
 		body = v.failure
 	}
@@ -294,55 +332,148 @@ func (v *fleetWorkspace) render() {
 	}
 	v.text.ScrollTo(row, col)
 }
-func fleetText(snapshot *fleet.Snapshot, width int) string {
-	panels := struct{ primary, peer []string }{}
+
+// Pair by API field, never by row position. Reordered containers, missing
+// conditions and independent read failures must not shift unrelated values.
+type fleetPair struct {
+	category, name string
+	values         [2][]string
+}
+type fleetComparison struct {
+	rows                   []fleetPair
+	equal, differ, unknown int
+	retained               bool
+}
+
+const (
+	fleetUnpaired  = "[?] "
+	fleetDifferent = "[~] "
+	fleetEqual     = "[=] "
+)
+
+func (row *fleetPair) marker() string {
+	a, b := row.values[0], row.values[1]
+	if len(a) != 1 || len(b) != 1 || a[0] == "" || b[0] == "" || a[0] == workspaceUnknown || b[0] == workspaceUnknown {
+		return fleetUnpaired
+	}
+	if a[0] != b[0] {
+		return fleetDifferent
+	}
+	return fleetEqual
+}
+
+func compareFleetFacts(s *fleet.Snapshot) fleetComparison {
+	var comparison fleetComparison
+	indexes := make(map[[2]string]int)
+	for i := range s.Observations {
+		o := &s.Observations[i]
+		if strings.HasPrefix(o.State, "Retained;") {
+			comparison.retained = true
+		}
+		for _, f := range o.Facts {
+			key := [2]string{f.Category, f.Name}
+			index, ok := indexes[key]
+			if !ok {
+				index = len(comparison.rows)
+				indexes[key] = index
+				comparison.rows = append(comparison.rows, fleetPair{category: f.Category, name: f.Name})
+			}
+			row := &comparison.rows[index]
+			row.values[i] = append(row.values[i], f.Value)
+		}
+	}
+	for i := range comparison.rows {
+		switch comparison.rows[i].marker() {
+		case fleetUnpaired:
+			comparison.unknown++
+		case fleetDifferent:
+			comparison.differ++
+		default:
+			comparison.equal++
+		}
+	}
+	return comparison
+}
+
+func (c *fleetComparison) summary(width int) string {
+	if len(c.rows) == 0 {
+		return "No comparable fields. Check both reads."
+	}
+	prefix := ""
+	if c.retained {
+		prefix = "Retained data   "
+	}
+	if width < 80 {
+		return fmt.Sprintf("%s~ %d   = %d   ? %d", prefix, c.differ, c.equal, c.unknown)
+	}
+	return fmt.Sprintf("%s[~] %d different   [=] %d equal   [?] %d unknown", prefix, c.differ, c.equal, c.unknown)
+}
+
+func (c *fleetComparison) text(snapshot *fleet.Snapshot, width int, differencesOnly bool) string {
+	var lines []string
 	for i := range snapshot.Observations {
 		o := &snapshot.Observations[i]
-		namespaceUID := string(o.NamespaceUID)
-		if namespaceUID == "" {
-			namespaceUID = "unknown (optional exact GET)"
-		}
-		lines := []string{
-			o.Context + " / " + o.State, "API " + o.Authority, "Namespace " + o.Namespace,
-			"Namespace UID " + namespaceUID, "UID " + string(o.UID),
-			"RV " + o.ResourceVersion + " | " + o.CapturedAt.UTC().Format(time.RFC3339),
-		}
-		for _, fact := range o.Facts {
-			lines = append(lines, fact.Category+" / "+fact.Name+": "+fact.Value)
-		}
-		if i == 0 {
-			panels.primary = lines
-		} else {
-			panels.peer = lines
-		}
-	}
-	var lines []string
-	if width >= 100 {
-		half := (width - 3) / 2
-		count := max(len(panels.primary), len(panels.peer))
-		for i := range count {
-			left, right := "", ""
-			if i < len(panels.primary) {
-				left = ui.Truncate(panels.primary[i], half)
-			}
-			if i < len(panels.peer) {
-				right = ui.Truncate(panels.peer[i], half)
-			}
-			lines = append(lines, left+strings.Repeat(" ", max(0, half-runewidth.StringWidth(left)))+" | "+right)
-		}
-	} else {
-		lines = append(lines, panels.primary...)
-		lines = append(lines, "")
-		lines = append(lines, panels.peer...)
+		lines = append(lines, fmt.Sprintf("%c  %s / %s  %s", 'A'+i, orNA(o.Context), orNA(o.State), fullAt(o.CapturedAt)))
 	}
 	if snapshot.MayAlias() {
-		lines = append(lines, "WARNING: same authority and Namespace UID; contexts may alias one cluster")
+		lines = append(lines, "[~] Same authority and Namespace UID; contexts may alias one cluster")
+	}
+	if differencesOnly {
+		lines = append(lines, "Differences and unknowns only")
+	}
+	if c.unknown > 0 {
+		lines = append(lines, "[?] Missing, repeated or unknown values cannot be compared.")
+	}
+	if len(c.rows) > 0 && (!differencesOnly || c.differ+c.unknown > 0) {
+		if width >= 80 {
+			lines = append(lines, fleetColumns("    ", "FIELD", "A   PRIMARY", "B   PEER", width)...)
+		}
+		for i := range c.rows {
+			r := &c.rows[i]
+			if differencesOnly && r.marker() == fleetEqual {
+				continue
+			}
+			field := r.category + " / " + r.name
+			lines = append(lines, fleetColumns(r.marker(), field, r.value(0), r.value(1), width)...)
+		}
+	} else if len(c.rows) > 0 {
+		lines = append(lines, "No differences in the captured fields.")
+	}
+	lines = append(lines, "", "VISIBILITY")
+	for i := range snapshot.Observations {
+		o := &snapshot.Observations[i]
+		nsUID := string(o.NamespaceUID)
+		if nsUID == "" {
+			nsUID = "unknown (optional exact GET)"
+		}
+		lines = append(lines, fmt.Sprintf("%c  %s   API %s", 'A'+i, orNA(o.Context), orNA(o.Authority)),
+			"   Namespace "+orNA(o.Namespace)+"   Namespace UID "+nsUID,
+			"   UID "+orNA(string(o.UID))+"   RV "+orNA(o.ResourceVersion))
 	}
 	lines = append(lines,
 		"Scope: exact "+snapshot.Scope.GVR.String()+" / "+snapshot.Scope.Namespace+"/"+snapshot.Scope.Name,
+		"LIMITATIONS",
 		"Names do not establish the same application or cross-cluster identity.",
 		"Template images are declarations; no runtime image adoption evidence.",
-		"Facts do not prove compatibility or rollout health; missing status is unknown.",
-	)
+		"Facts do not prove compatibility or rollout health; missing status is unknown.")
 	return strings.Join(lines, "\n")
+}
+
+func (row *fleetPair) value(i int) string {
+	if len(row.values[i]) == 0 {
+		return "Not observed"
+	}
+	return strings.Join(row.values[i], ", ")
+}
+
+// Keep long values intact for search and copy. A long digest can differ in the
+// last characters only, so expand those rows instead of eliding their suffix.
+func fleetColumns(mark, field, left, right string, width int) []string {
+	labelWidth := min(42, (width-10)/2)
+	valueWidth := (width - labelWidth - 10) / 2
+	if width < 80 || runewidth.StringWidth(field) > labelWidth ||
+		runewidth.StringWidth(left) > valueWidth || runewidth.StringWidth(right) > valueWidth {
+		return []string{mark + field, "    A  " + left, "    B  " + right}
+	}
+	return []string{mark + runewidth.FillRight(field, labelWidth) + " | " + runewidth.FillRight(left, valueWidth) + " | " + right}
 }

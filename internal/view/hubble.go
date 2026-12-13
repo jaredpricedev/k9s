@@ -34,8 +34,8 @@ const (
 )
 
 type hubblePeerRow struct {
-	Peer  hubble.Peer
-	Count int
+	Peer hubble.Peer
+	hubbleCounts
 }
 
 type hubbleTableState struct {
@@ -67,6 +67,9 @@ type HubbleView struct {
 	rows                     []hubble.Event
 	peers                    []hubblePeerRow
 	peer                     hubble.Peer
+	links                    []hubbleLink
+	drill                    *hubbleLinkKey
+	linkRow                  int
 	selected                 hubble.Event
 	cancel                   context.CancelFunc
 	generation               uint64
@@ -235,6 +238,7 @@ func (w *HubbleView) restart() {
 			w.renderedTable = false
 			w.frozen = false
 			w.peer = hubble.Peer{}
+			w.links, w.drill = nil, nil
 			w.rows = nil
 			if w.statusOnly {
 				w.mode = hubbleStatusMode
@@ -303,6 +307,9 @@ func (w *HubbleView) applyFilter(s string) {
 func (w *HubbleView) key(e *tcell.EventKey) *tcell.EventKey {
 	if w.prompting {
 		return e
+	}
+	if w.mapKey(e) {
+		return nil
 	}
 	if e.Key() == tcell.KeyEscape || e.Rune() == 'q' {
 		return w.back(e)
@@ -403,7 +410,7 @@ func (w *HubbleView) jump(p *hubble.Peer) {
 	}
 }
 func (w *HubbleView) render() {
-	w.SetTitle(" Cilium / Hubble | " + tview.Escape(hubble.Clean(w.scope.Title)) + " | " + w.mode + " ")
+	w.SetTitle(" Cilium / Hubble | " + w.mode + " | " + tview.Escape(hubble.Clean(w.scope.Title)) + " ")
 	st := hubble.Status{Phase: "not connected"}
 	var evicted uint64
 	if w.session != nil {
@@ -451,6 +458,10 @@ func (w *HubbleView) render() {
 		w.setDetail(sharedActionHelp(w.Actions(), ui.ActionContext{}) + "\nHubble network inspection\n" +
 			"\n" +
 			":diagnostics hubble checks configured Relay readiness before observation.\n" +
+			"m toggles the directed flow map and peers. F3/F5 jump to the next/previous drop or error.\n" +
+			"Map groups use reported source, destination, protocol and destination port. Enter shows only that direction.\n" +
+			"VOLUME compares event counts to the most frequent visible group. It does not measure bandwidth.\n" +
+			"DROP and ERR count Relay verdicts. Groups are sorted by their sum. Zero does not establish reachability.\n" +
 			"Peers count observed events in the retained dataset, not connections or requests.\n" +
 			"Enter freezes peers, opens both directions, then event detail. Navigation also freezes.\n" +
 			"s explicitly resumes. Incoming traffic cannot evict the frozen snapshot.\n" +
@@ -475,11 +486,12 @@ func (w *HubbleView) renderTable(st *hubble.Status) {
 	switchStreamPage(w.pages, "table")
 	_, _, width, _ := w.GetInnerRect()
 	state := hubbleTableState{mode: w.mode, expression: w.expression, peer: w.peer.Key(), revision: w.displayedRevision, style: w.styleGeneration, width: width}
-	narrow := width >= 40 && width < 80
+	narrow := width >= ui.MinTaskWidth-2 && width < 80
 	nodesChanged := w.mode == hubbleStatusMode && (w.nodeVersion != st.Version || w.nodeError != st.CoverageError || !slices.Equal(w.nodeRows, st.Nodes))
 	if w.renderedTable && state == w.tableState && !nodesChanged {
 		return
 	}
+	keep := w.renderedTable && state.mode == w.tableState.mode
 	w.renderedTable, w.tableState = true, state
 	if w.mode == hubbleStatusMode {
 		w.nodeRows = append(w.nodeRows[:0], st.Nodes...)
@@ -492,7 +504,7 @@ func (w *HubbleView) renderTable(st *hubble.Status) {
 		selectedKey = w.peers[row-1].Peer.Key()
 	}
 	var selectedID uint64
-	if w.mode == hubbleConversationMode && row > 0 && row <= len(w.rows) {
+	if keep && w.mode == hubbleConversationMode && row > 0 && row <= len(w.rows) {
 		selectedID = w.rows[row-1].ID
 	}
 	w.table.Clear()
@@ -508,7 +520,7 @@ func (w *HubbleView) renderTable(st *hubble.Status) {
 			put(1, "Node detail unavailable", st.CoverageError, st.Version)
 		}
 	case hubblePeersMode:
-		put(0, "PEER", "KIND", "OBSERVED EVENTS")
+		put(0, "PEER", "KIND", "EVENTS", "DROP", "ERR")
 		counts := map[string]hubblePeerRow{}
 		for i := range w.displayed {
 			e := &w.displayed[i]
@@ -518,7 +530,7 @@ func (w *HubbleView) renderTable(st *hubble.Status) {
 			p := w.scope.Other(e)
 			v := counts[p.Key()]
 			v.Peer = p
-			v.Count++
+			v.add(e.Verdict)
 			counts[p.Key()] = v
 		}
 		oldPeers := w.peers
@@ -531,11 +543,13 @@ func (w *HubbleView) renderTable(st *hubble.Status) {
 		}
 		sort.Slice(w.peers, func(i, j int) bool { return w.peers[i].Peer.Key() < w.peers[j].Peer.Key() })
 		for i, p := range w.peers {
-			put(i+1, p.Peer.String(), p.Peer.Kind, fmt.Sprint(p.Count))
+			w.putCounts(i+1, &p.hubbleCounts, ui.Truncate(p.Peer.String(), max(8, width-34)), p.Peer.Kind)
 			if p.Peer.Key() == selectedKey {
 				row = i + 1
 			}
 		}
+	case hubbleMapMode:
+		row = w.renderFlowMap(width, row, keep)
 	case hubbleConversationMode:
 		row = w.renderConversationTable(narrow, width, selectedID, row)
 	}
@@ -550,7 +564,7 @@ func (w *HubbleView) renderTable(st *hubble.Status) {
 	}
 	w.table.Select(row, col)
 	w.table.SetOffset(offR, offC)
-	w.SetTitle(" Cilium / Hubble | " + tview.Escape(hubble.Clean(w.scope.Title)) + " | " + w.mode + " ")
+	w.SetTitle(" Cilium / Hubble | " + w.mode + " | " + tview.Escape(hubble.Clean(w.scope.Title)) + " ")
 }
 
 func (w *HubbleView) setDetail(text string) {
@@ -581,6 +595,14 @@ func (w *HubbleView) back(e *tcell.EventKey) *tcell.EventKey {
 		w.mode = hubbleConversationMode
 		w.table.Select(w.flowRow, 0)
 	case hubbleConversationMode:
+		if w.drill != nil {
+			w.mode = hubbleMapMode
+			w.table.Select(w.linkRow, 0)
+			break
+		}
+		w.mode = hubblePeersMode
+		w.table.Select(w.peerRow, 0)
+	case hubbleMapMode:
 		w.mode = hubblePeersMode
 		w.table.Select(w.peerRow, 0)
 	case hubbleHelpMode:
@@ -602,6 +624,14 @@ func (w *HubbleView) inspect() *tcell.EventKey {
 	w.freeze()
 	row, _ := w.table.GetSelection()
 	switch w.mode {
+	case hubbleMapMode:
+		if row > 0 && row <= len(w.links) {
+			w.linkRow = row
+			key := w.links[row-1].key
+			w.drill = &key
+			w.mode = hubbleConversationMode
+			w.table.Select(1, 0)
+		}
 	case hubblePeersMode:
 		if row > 0 && row <= len(w.peers) {
 			w.peerRow = row
@@ -636,7 +666,7 @@ func (w *HubbleView) putRow(r int, values ...string) {
 			color = p.category
 		} else if w.mode == hubbleConversationMode && (c == 4 || c == 0 && w.table.GetColumnCount() <= 2) {
 			switch strings.TrimSpace(v) {
-			case "DROPPED", "ERROR":
+			case hubbleDropped, hubbleError:
 				color = p.failure
 			case hubbleForwarded:
 				color = p.healthy
@@ -668,7 +698,7 @@ func (w *HubbleView) renderConversationTable(narrow bool, width int, selectedID 
 	w.rows = w.rows[:0]
 	for i := range w.displayed {
 		e := &w.displayed[i]
-		if (e.Source.Key() == w.peer.Key() || e.Destination.Key() == w.peer.Key()) && w.query.Match(e) {
+		if w.matchesConversation(e) && w.query.Match(e) {
 			w.rows = append(w.rows, *e)
 		}
 	}
@@ -678,10 +708,16 @@ func (w *HubbleView) renderConversationTable(narrow bool, width int, selectedID 
 	for i := range w.rows {
 		e := &w.rows[i]
 		if narrow {
-			w.putRow(i+1, e.Verdict, ui.Truncate(e.Time.Format("15:04:05")+" "+e.Source.String()+" → "+e.Destination.String(), max(1, width-13)))
+			budget := max(3, (width-26)/2)
+			w.putRow(i+1, e.Verdict, e.Time.Format("15:04:05")+" "+mapEndpoint(&e.Source, budget)+" -> "+mapEndpoint(&e.Destination, budget))
 		} else {
-			w.putRow(i+1, e.Time.Format("15:04:05.000"), e.Source.String(), e.Destination.String(),
-				fmt.Sprintf("%s %d → %d", e.Protocol, e.SourcePort, e.DestinationPort), e.Verdict, e.Origin)
+			source, destination := e.Source.String(), e.Destination.String()
+			if width >= 80 {
+				budget := max(10, (width-58)/2)
+				source, destination = ui.Truncate(source, budget), ui.Truncate(destination, budget)
+			}
+			w.putRow(i+1, e.Time.Format("15:04:05.000"), source, destination,
+				fmt.Sprintf("%s %d -> %d", e.Protocol, e.SourcePort, e.DestinationPort), e.Verdict, e.Origin)
 		}
 		if e.ID == selectedID {
 			selectedRow = i + 1

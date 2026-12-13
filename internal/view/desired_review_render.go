@@ -172,6 +172,25 @@ func (w *desiredReviewView) renderDetail() {
 	}
 	w.detail.SetText(text)
 }
+func (w *desiredReviewView) styleHeader(lines []string, width int) {
+	p := w.app.Styles.Semantic()
+	for i, line := range lines {
+		color, attrs := p.Text, ""
+		switch {
+		case i == 0:
+			color, attrs = p.Focus, "b"
+		case i == len(lines)-1:
+			color, attrs = p.Warning, "b"
+		case i == 2:
+			color, attrs = p.Category, "b"
+		case i == 3:
+			color = p.Muted
+		}
+		lines[i] = detailStyled(ui.ReadableTag(color, p.Panel), attrs, fitInvestigation(line, width))
+	}
+	w.header.SetText(strings.Join(lines, "\n"))
+}
+
 func (w *desiredReviewView) renderHeader() {
 	source := w.source.Identity
 	sourceLine := desiredSourceHeader(&source)
@@ -239,10 +258,7 @@ func (w *desiredReviewView) renderHeader() {
 		lines = []string{destination, "LOCAL READ ONLY · " + fingerprint + " · observed " + freshness, notice}
 	}
 	lines = w.serverPreviewHeader(lines, destination)
-	for i := range lines {
-		lines[i] = desiredReviewSafe(fitInvestigation(lines[i], width))
-	}
-	w.header.SetText("[::b]" + strings.Join(lines, "\n") + "[::]")
+	w.styleHeader(lines, width)
 	w.ResizeItem(w.header, len(lines), 0)
 }
 func desiredSourceHeader(source *review.SourceIdentity) string {

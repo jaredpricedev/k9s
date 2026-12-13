@@ -410,7 +410,30 @@ func (t *Table) drawInspector(sc tcell.Screen, x, y, w, h int) {
 }
 
 func (t *Table) investigationTip(status string, flagged bool) string {
-	if t.gvr.R() == "pods" {
+	switch t.gvr.String() {
+	case client.HmGVR.String():
+		return "r   Release history"
+	case client.HmhGVR.String():
+		return "Enter   Revision values"
+	case client.FluxGVR.String():
+		return "g   Related resources"
+	case client.DpGVR.String(), client.StsGVR.String(), client.DsGVR.String():
+		return ":rollout   Replica progress"
+	case client.CjGVR.String(), client.JobGVR.String():
+		return ":job-review   Run history"
+	case client.SvcGVR.String():
+		return ":network-review   Service path"
+	case client.NodeGVR.String():
+		return ":maintenance   Disruption risk"
+	case client.NsGVR.String():
+		return ":capacity   Requests and usage"
+	case client.RoGVR.String(), client.RobGVR.String(), client.CrGVR.String(), client.CrbGVR.String():
+		return ":access   Check permissions"
+	case client.IngGVR.String():
+		return ":tls   Certificate details"
+	case client.PvGVR.String(), client.PvcGVR.String():
+		return ":storage   Volume diagnosis"
+	case client.PodGVR.String():
 		switch status {
 		case "Running":
 			if flagged {
@@ -471,6 +494,12 @@ func (t *Table) drawInspectorValues(write inspectorWriter, value func(string) st
 		explorerStatus, tableReadyColumn, tableRestartsColumn, "AGE", "STATE", "PHASE", "HEALTH",
 		"AVAILABLE", "DESIRED", "CURRENT", "UP-TO-DATE", "KIND", "TYPE", "CLUSTER-IP", "IP", tableNodeColumn,
 		"QOS", tableCPUColumn, tableMemColumn, "SERVICE-ACCOUNT", "VERSION", "REVISION", "EXPIRES", "SOURCE",
+	}
+	switch t.gvr.String() {
+	case client.HmGVR.String(), client.HmhGVR.String():
+		fields = []string{explorerStatus, "REVISION", "CHART", "APP VERSION", "AGE"}
+	case client.FluxGVR.String():
+		fields = []string{explorerStatus, "KIND", "SUSPEND", "REVISION", "SOURCE", "AGE"}
 	}
 	for _, field := range fields {
 		v := value(field)

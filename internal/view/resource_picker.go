@@ -108,7 +108,7 @@ func (a *App) drawNavigation(sc tcell.Screen, x, y, width int) {
 		items = append([][2]string{{":", "Command"}, {"[ ]", "History"}}, items[1:]...)
 	}
 	if _, ok := a.Content.Top().(actionOwner); ok {
-		items = append([][2]string{{"F1", "Resources"}}, items...)
+		items = append([][2]string{{"F1", "Resources"}, {"F8", "Workflows"}}, items...)
 	}
 	if a.Prompt().InCmdMode() {
 		items = [][2]string{{"Enter", "Apply"}, {"Esc", "Cancel"}, {"Ctrl-U", "Clear"}, {"Tab", "Complete"}, {"Up/Down", "Suggestions"}}

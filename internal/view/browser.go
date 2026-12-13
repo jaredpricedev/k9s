@@ -113,10 +113,15 @@ func (b *Browser) Init(ctx context.Context) error {
 	}
 	b.SetFullGVR(fullTitle)
 
-	if !dao.IsK9sMeta(b.meta) {
+	// These read models expose stable row IDs and display columns, but
+	// their synthetic rows have no Kubernetes UID for native mutations.
+	native := !dao.IsK9sMeta(b.meta)
+	if g := b.GVR().String(); native || g == client.HmGVR.String() || g == client.HmhGVR.String() || g == client.FluxGVR.String() {
 		b.EnableExplorer()
-		b.MarkUID = func(path string) string {
-			return string(selectedResourceForPath(b, b.app.Config.ActiveContextName(), path).UID)
+		if native {
+			b.MarkUID = func(path string) string {
+				return string(selectedResourceForPath(b, b.app.Config.ActiveContextName(), path).UID)
+			}
 		}
 		b.bindExplorer(b.Actions())
 	}

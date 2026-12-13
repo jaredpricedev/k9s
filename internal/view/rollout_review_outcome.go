@@ -97,18 +97,13 @@ func rolloutOutcomeText(outcome *review.RolloutOutcome, width int) string {
 	}
 	elapsed := max(time.Duration(0), end.Sub(start)).Round(time.Second)
 	text := "OUTCOME FOLLOW-UP\n" + fitInvestigation(label, width) + "\n"
-	marker := "[?] "
-	switch outcome.State {
-	case review.RolloutComplete:
-		marker = "[+] "
-	case review.RolloutBlocked:
-		marker = "[!] "
-	case review.RolloutProgressing, review.RolloutPaused, review.RolloutManual:
-		marker = "[~] "
-	}
-	text += fitInvestigation(marker+outcome.State+" · "+outcome.Reason, width) + "\n"
+	text += rolloutMarker(outcome.State) + " " + outcome.State + " · " + outcome.Reason + "\n"
 	text += fmt.Sprintf("Target generation %d · elapsed %s · %d named reads\n", outcome.Generation, elapsed, outcome.Reads)
-	text += "5 Evidence: full reason, source, identity and controller follow-up\n"
+	if sample := outcome.Snapshot; sample != nil {
+		text += "\nLAST FOLLOW-UP SAMPLE   " + sample.CapturedAt.UTC().Format(releaseTimeUTC) + " · controller only\n"
+		text += rolloutMeters(sample, width)
+	}
+	text += "5 Evidence · full outcome, source and identity\n"
 	return text
 }
 
@@ -121,4 +116,17 @@ func rolloutOutcomeEvidence(outcome *review.RolloutOutcome) string {
 		return "OUTCOME FOLLOW-UP EVIDENCE\n" + string(encoded[:inspect.MaxComparisonText]) + "\n[~] Evidence display capped at 256 KiB; projection incomplete here.\n"
 	}
 	return "OUTCOME FOLLOW-UP EVIDENCE\nNamed controller GET; original children retain their original timestamps.\n" + string(encoded) + "\n"
+}
+
+func rolloutMarker(state string) string {
+	switch state {
+	case review.RolloutComplete:
+		return "[+]"
+	case review.RolloutBlocked:
+		return "[!]"
+	case review.RolloutProgressing, review.RolloutPaused, review.RolloutManual:
+		return "[~]"
+	default:
+		return "[?]"
+	}
 }

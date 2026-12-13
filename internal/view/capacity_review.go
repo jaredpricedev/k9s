@@ -5,7 +5,6 @@ package view
 import (
 	"context"
 	"fmt"
-	"strings"
 	"time"
 
 	"github.com/derailed/k9s/internal/capacity"
@@ -26,6 +25,7 @@ const capacityTitle = "Capacity review"
 
 type capacityView struct {
 	*Details
+	navigator                       *reviewNavigator
 	target                          SelectedResourceTarget
 	snapshot                        *capacity.Snapshot
 	loader                          func(context.Context, *SelectedResourceTarget) (*capacity.Snapshot, error)
@@ -33,7 +33,7 @@ type capacityView struct {
 	generation, destinationRevision uint64
 	active, loading                 bool
 	activeTab                       int
-	tabStates                       [6]investigationTabState
+	tabStates                       [7]investigationTabState
 	identityBar, tabsBar, footer    *tview.TextView
 	width, height                   int
 	refreshFailure                  string
@@ -162,8 +162,10 @@ func (v *capacityView) Init(ctx context.Context) error {
 	v.identityBar = tview.NewTextView().SetDynamicColors(true).SetWrap(false)
 	v.tabsBar = tview.NewTextView().SetDynamicColors(true).SetWrap(false)
 	v.footer = tview.NewTextView().SetDynamicColors(true).SetWrap(false)
-	v.Flex.Clear().SetDirection(tview.FlexRow).AddItem(v.identityBar, 3, 0, false).AddItem(v.tabsBar, 1, 0, false).AddItem(v.text, 0, 1, true).AddItem(v.footer, 1, 0, false)
-	for index, key := range []tcell.Key{ui.Key1, ui.Key2, ui.Key3, ui.Key4, ui.Key5, ui.Key6} {
+	v.navigator = newReviewNavigator(v.Details, capacity.Tabs, &v.activeTab, v.selectTab, v.reviewStats)
+	v.Flex.Clear().SetDirection(tview.FlexRow).AddItem(v.identityBar, 3, 0, false).
+		AddItem(v.tabsBar, 1, 0, false).AddItem(v.navigator, 0, 1, true).AddItem(v.footer, 1, 0, false)
+	for index, key := range []tcell.Key{ui.Key1, ui.Key2, ui.Key3, ui.Key4, ui.Key5, ui.Key6, ui.Key7} {
 		tab := index
 		v.actions.Add(key, ui.NewKeyAction(capacity.Tabs[index], func(event *tcell.EventKey) *tcell.EventKey {
 			if v.cmdBuff.IsActive() {
@@ -225,6 +227,7 @@ func (v *capacityView) Draw(screen tcell.Screen) {
 		return
 	}
 	_, _, width, height := v.GetInnerRect()
+	width = v.navigator.contentWidth(width, height)
 	if width != v.width || height != v.height {
 		v.width, v.height = width, height
 		v.render()
@@ -358,11 +361,7 @@ func (v *capacityView) renderChrome() {
 	if !v.destinationCurrent() {
 		state = retainedDestinationChanged
 	}
-	lines := []string{identity, source, state}
-	for index, line := range lines {
-		lines[index] = tview.Escape(ui.Truncate(line, width))
-	}
-	v.identityBar.SetText(strings.Join(lines, "\n"))
-	v.tabsBar.SetText(ui.TaskTabs(capacity.Tabs, v.activeTab, width))
-	v.footer.SetText(tview.Escape(ui.Truncate("Tab next  r refresh  / search  Esc back", width)))
+	v.identityBar.SetText(reviewIdentity(v.app, identity, source, state, width))
+	v.tabsBar.SetText(releaseTabs(v.app, capacity.Tabs, v.activeTab, width))
+	v.footer.SetText(releaseKeys(v.app, width, "Esc back", "Tab next", "r refresh", "7 Request fit", "/ search", "F4 summary"))
 }

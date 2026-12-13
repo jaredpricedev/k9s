@@ -223,6 +223,7 @@ func (a *App) bindKeys() {
 	a.AddActions(ui.NewKeyActionsFromMap(ui.KeyMap{
 		tcell.KeyCtrlO:     ui.NewSharedKeyAction("Actions", a.actionsCmd, true),
 		tcell.KeyF1:        ui.NewSharedKeyAction("Find resource", a.resourcePickerCmd, true),
+		tcell.KeyF8:        ui.NewSharedKeyAction("Workflows", a.workflowsCmd, false),
 		tcell.KeyF2:        ui.NewSharedKeyAction("Destination", a.destinationCmd, true),
 		tcell.KeyCtrlE:     ui.NewSharedKeyAction("ToggleHeader", a.toggleHeaderCmd, false),
 		tcell.KeyCtrlG:     ui.NewSharedKeyAction("ToggleCrumbs", a.toggleCrumbsCmd, false),

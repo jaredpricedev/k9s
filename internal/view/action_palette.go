@@ -34,22 +34,25 @@ type paletteAction struct {
 }
 type actionPalette struct {
 	*Picker
-	owner           actionOwner
-	app             *App
-	path, query     string
-	contextName     string
-	target          SelectedResourceTarget
-	resources       bool
-	tabs            []string
-	catalog         []ui.ActionDescriptor
-	entries         []paletteAction
-	tab             int
-	availableOnly   bool
-	originalCapture func(*tcell.EventKey) *tcell.EventKey
+	owner                actionOwner
+	app                  *App
+	path, query          string
+	contextName          string
+	target               SelectedResourceTarget
+	resources, workflows bool
+	guideWidth           int
+	destination          uint64
+	tabs                 []string
+	catalog              []ui.ActionDescriptor
+	entries              []paletteAction
+	tab                  int
+	availableOnly        bool
+	originalCapture      func(*tcell.EventKey) *tcell.EventKey
 }
 
 func (p *actionPalette) Init(ctx context.Context) error {
 	p.contextName = p.app.Config.ActiveContextName()
+	p.destination = p.app.Config.DestinationRevision()
 	if err := p.Picker.Init(ctx); err != nil {
 		return err
 	}
@@ -75,6 +78,9 @@ func (p *actionPalette) currentCatalog() []ui.ActionDescriptor {
 	if p.resources {
 		return p.app.resourceCatalog()
 	}
+	if p.workflows {
+		return p.workflowCatalog()
+	}
 	return actionCatalog(p.owner, p.app)
 }
 
@@ -95,10 +101,14 @@ func (p *actionPalette) refresh() {
 			continue
 		}
 		label := action.Category + " | " + action.Label + "  (" + action.Shortcut + ")"
+		if p.workflows {
+			label += " " + workflowGuide(action.ID)
+		}
 		if action.UnavailableReason != "" {
 			label += " · " + action.UnavailableReason
 		}
-		exact := query != "" && (strings.EqualFold(action.Label, query) || strings.EqualFold(action.Shortcut, query) ||
+		exact := query != "" && (p.workflows && strings.TrimPrefix(action.Shortcut, ":") == query ||
+			strings.EqualFold(action.Label, query) || strings.EqualFold(action.Shortcut, query) ||
 			slices.ContainsFunc(action.SearchTerms, func(term string) bool { return strings.EqualFold(term, query) }))
 		if !exact && !actionMatches(label, query) {
 			continue
@@ -124,6 +134,8 @@ func (p *actionPalette) refresh() {
 		message := "No matching actions. Ctrl-U clears search."
 		if p.resources {
 			message = "No matching resources. Ctrl-U clears search."
+		} else if p.workflows {
+			message = "No matching workflows. Ctrl-U clears search."
 		}
 		if p.resources && len(p.catalog) == 0 {
 			message = "No listable resources discovered. Check F2 and :connection."
@@ -166,11 +178,25 @@ func (p *actionPalette) togglePin() {
 // small terminals. The list itself owns scrolling and the mouse hit boxes.
 func (p *actionPalette) SetRect(x, y, width, height int) {
 	w, h := min(94, width), min(24, height, max(12, len(p.entries)+9))
+	p.guideWidth = 0
+	if p.workflows {
+		w, h = min(120, width), min(26, height)
+		if w >= 105 && h >= 18 {
+			p.guideWidth = 38
+		}
+	}
 	p.List.SetRect(x+(width-w)/2, y+(height-h)/2, w, h)
 }
 
 func (p *actionPalette) MouseHandler() func(tview.MouseAction, *tcell.EventMouse, func(tview.Primitive)) (bool, tview.Primitive) {
 	return func(action tview.MouseAction, event *tcell.EventMouse, setFocus func(tview.Primitive)) (bool, tview.Primitive) {
+		if p.guideWidth > 0 {
+			x, _, w, _ := p.GetRect()
+			click, _ := event.Position()
+			if click >= x+w-p.guideWidth-1 {
+				return true, nil
+			}
+		}
 		_, capture := p.List.MouseHandler()(action, event, setFocus)
 		return true, capture // Never click through to the live resource.
 	}
@@ -189,12 +215,12 @@ func (p *actionPalette) Draw(screen tcell.Screen) {
 	p.SetMainTextColor(config.ReadableForeground(s.Text.Color(), bg))
 	p.SetSelectedBackgroundColor(s.Selected.Color())
 	p.SetSelectedTextColor(config.ReadableForeground(s.Text.Color(), s.Selected.Color()))
-	width := w - 4
+	width := w - 4 - p.guideWidth
 	title, identity := "Actions", p.path
 	if p.target.Err() != nil {
 		identity = p.owner.Name()
 	}
-	if resource, ok := p.owner.(ResourceViewer); ok && !p.resources && resource.GetTable() != nil {
+	if resource, ok := p.owner.(ResourceViewer); ok && !p.resources && !p.workflows && resource.GetTable() != nil {
 		t := resource.GetTable()
 		if marks := t.MarkSummary(); marks != "" {
 			identity = "Cursor " + identity
@@ -211,6 +237,8 @@ func (p *actionPalette) Draw(screen tcell.Screen) {
 	}
 	if p.resources {
 		title, identity = "Resources", p.contextName
+	} else if p.workflows {
+		title, identity = "Workflows", p.contextName
 	}
 	p.SetTitle(" [::b]" + title + "[-::-]  " + tview.Escape(ui.Truncate(identity, max(1, w-18))) + " ")
 	p.SetTitleColor(config.ReadableForeground(s.Focus.Color(), bg))
@@ -224,9 +252,12 @@ func (p *actionPalette) Draw(screen tcell.Screen) {
 	if h < 5 {
 		top, bottom = 0, 0
 	}
-	p.SetBorderPadding(top, bottom, 1, 1)
+	p.SetBorderPadding(top, bottom, 1, 1+p.guideWidth)
 	p.formatRows(width, h-top-bottom-2)
 	p.List.Draw(screen)
+	if p.guideWidth > 0 {
+		p.drawWorkflowGuide(screen, x+w-p.guideWidth-1, y+1, h-2)
+	}
 	if top > 0 {
 		p.drawControls(screen, x, y, width, h, top >= 2)
 	}
@@ -316,6 +347,9 @@ func (p *actionPalette) drawControls(screen tcell.Screen, x, y, width, h int, ex
 		if p.resources {
 			detail = "Open " + strings.TrimPrefix(a.Shortcut, ":") + " in the current context"
 		}
+		if p.workflows && p.guideWidth == 0 {
+			detail = workflowGuide(a.ID)
+		}
 		if !a.Available() {
 			detail, fg = a.UnavailableReason, s.Warning
 		}
@@ -336,6 +370,11 @@ func (p *actionPalette) drawControls(screen tcell.Screen, x, y, width, h int, ex
 
 func (p *actionPalette) keyboard(e *tcell.EventKey) *tcell.EventKey {
 	switch e.Key() {
+	case tcell.KeyF8:
+		if p.workflows {
+			p.close()
+		}
+		return nil
 	case tcell.KeyEscape, tcell.KeyCtrlO:
 		p.close()
 		return nil
@@ -384,7 +423,7 @@ func (p *actionPalette) invoke(i int) {
 	if i < 0 || i >= len(p.entries) {
 		return
 	}
-	if p.app.Content.Top() != p.owner || p.app.Config.ActiveContextName() != p.contextName {
+	if p.app.Content.Top() != p.owner || p.app.Config.ActiveContextName() != p.contextName || p.workflows && p.destination != p.app.Config.DestinationRevision() {
 		p.close()
 		p.app.Flash().Warn("View or context changed; reopen actions")
 		return

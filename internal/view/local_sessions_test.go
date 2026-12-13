@@ -70,6 +70,22 @@ func TestLocalSessionsDistinguishesWorkflowsForTheSameTarget(t *testing.T) {
 	}
 }
 
+func TestLocalSessionSidePanelKeepsOwnedIdentity(t *testing.T) {
+	v := localSessionUIFixture(t)
+	handle, err := v.app.localSessions.Add(localSessionTestSpec(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	handle.Running("")
+	v.StylesChanged(v.app.Styles)
+	for _, width := range []int{130, 80, 130} {
+		frame := drawnText(t, v, width, 30)
+		if strings.Contains(frame, "RECENT ACTIVITY") != (width == 130) || !strings.Contains(frame, localSessionTestUID) {
+			t.Fatalf("lost session detail at width %d:\n%s", width, frame)
+		}
+	}
+}
+
 func TestLocalSessionsReadableIdentityStateBindingAndActionsOffline(t *testing.T) {
 	for _, size := range [][2]int{{80, 24}, {60, 18}} {
 		t.Run(fmt.Sprint(size), func(t *testing.T) {

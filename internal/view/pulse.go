@@ -96,6 +96,8 @@ type Pulse struct {
 	metricsPoint  dao.Point
 	generation    uint64
 	healthPoints  map[*client.GVR]model.HealthPoint
+	history       map[*client.GVR]pulseTrend
+	showChart     bool
 }
 
 // NewPulse returns a new alias view.
@@ -175,7 +177,7 @@ func (*Pulse) SetLabelSelector(labels.Selector, bool) {}
 
 // StylesChanged notifies the skin changed.
 func (p *Pulse) StylesChanged(s *config.Styles) {
-	p.SetBackgroundColor(s.Charts().BgColor.Color())
+	p.SetBackgroundColor(s.Semantic().Canvas.Color())
 	for _, c := range p.charts {
 		c.SetFocusColorNames(s.Charts().FocusFgColor.String(), s.Charts().FocusBgColor.String())
 		if c.IsDial() {
@@ -218,6 +220,8 @@ func (p *Pulse) SeriesChanged(tt dao.TimeSeries) {
 			cpu.SetMax(float64(t.Value.AllocatableCPU))
 			mem.SetMax(float64(t.Value.AllocatableMEM))
 		}
+		p.observe(client.CpuGVR, t.Sample.ObservedAt, t.Value.CurrentCPU)
+		p.observe(client.MemGVR, t.Sample.ObservedAt, t.Value.CurrentMEM)
 		cpu.AddMetric(t.Time, float64(t.Value.CurrentCPU))
 		mem.AddMetric(t.Time, float64(t.Value.CurrentMEM))
 	}
@@ -325,6 +329,13 @@ func (p *Pulse) PulseChanged(pt model.HealthPoint) {
 		pt.Total, pt.Faults, pt.ObservedAt, pt.Source = previous.Total, previous.Faults, previous.ObservedAt, previous.Source
 		pt.State, pt.Failure = model.HealthStale, pt.State
 	}
+	if pt.HasValue() && pt.State != model.HealthStale {
+		previous := p.healthPoints[pt.GVR].At(pt.CheckedAt)
+		if previous.State == model.HealthStale {
+			delete(p.history, pt.GVR)
+		}
+		p.observe(pt.GVR, pt.ObservedAt, int64(pt.Faults))
+	}
 	p.healthPoints[pt.GVR] = pt
 	p.updateHealthChart(&pt)
 	p.updateCoverageTitle()
@@ -389,6 +400,9 @@ func (p *Pulse) PulseFailed(err error) {
 func (p *Pulse) bindKeys() {
 	p.actions.Add(tcell.KeyCtrlO, ui.NewKeyAction("Actions", p.app.actionsCmd, true))
 	p.actions.Merge(ui.NewKeyActionsFromMap(ui.KeyMap{
+		tcell.KeyF3:      ui.NewKeyAction("Next issue", p.issueCmd(1), false),
+		tcell.KeyF5:      ui.NewKeyAction("Previous issue", p.issueCmd(-1), false),
+		ui.KeyC:          ui.NewKeyAction("Toggle chart", p.chartCmd, false),
 		ui.KeyS:          ui.NewKeyAction("Health source", p.healthSourceCmd, true),
 		ui.KeyM:          ui.NewKeyAction("Metric source", p.metricSourceCmd, true),
 		tcell.KeyEnter:   ui.NewKeyAction("Goto", p.enterCmd, true),
@@ -406,11 +420,7 @@ func (p *Pulse) bindKeys() {
 }
 
 func (p *Pulse) healthSourceCmd(*tcell.EventKey) *tcell.EventKey {
-	graph, ok := p.app.GetFocus().(Graphable)
-	if !ok {
-		return nil
-	}
-	gvr := p.chartGVRs[p.findIndex(graph)]
+	gvr := p.chartGVRs[p.selectedIndex]
 	if gvr == client.CpuGVR || gvr == client.MemGVR {
 		return p.metricSourceCmd(nil)
 	}
@@ -615,8 +625,8 @@ func (p *Pulse) enterCmd(*tcell.EventKey) *tcell.EventKey {
 	if gvr == client.CpuGVR || gvr == client.MemGVR {
 		gvr = client.PodGVR
 	}
-	p.Stop()
-	p.app.SetFocus(p.app.Main)
+	// Stack.Push stops this watcher only once navigation succeeds. A denied
+	// resource must leave Pulse collecting and the selected chart focused.
 	p.app.gotoResource(gvr.String()+" "+p.model.GetNamespace(), "", false, true)
 	return nil
 }

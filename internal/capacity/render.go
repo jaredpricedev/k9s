@@ -12,7 +12,7 @@ import (
 	corev1 "k8s.io/api/core/v1"
 )
 
-var Tabs = []string{"Overview", SourcePods, "Admission", "Scaling", SourceNodes, "Evidence"}
+var Tabs = []string{"Overview", SourcePods, "Admission", "Scaling", SourceNodes, "Evidence", "Request fit"}
 
 // Render formats only typed observations; the UI can filter and retain each
 // tab independently. Full evidence is available without repeating it first.
@@ -29,6 +29,8 @@ func (s *Snapshot) Render(tab int) string {
 		s.nodeText(&b)
 	case 5:
 		s.evidenceText(&b)
+	case 6:
+		s.requestFit(&b, time.Now())
 	default:
 		s.overviewText(&b)
 	}

@@ -84,6 +84,7 @@ func actionCatalog(owner actionOwner, app *App) []ui.ActionDescriptor {
 	if _, ok := owner.(ResourceViewer); ok || target.Err() == nil {
 		for _, item := range []struct{ id, label, command string }{
 			{"resource.troubleshoot", "Troubleshoot snapshot", troubleshootCommand},
+			{"resource.timeline", "Incident timeline", timelineCommand},
 			{"resource.tls", "TLS certificate inspection", tlsCommand},
 		} {
 			command := item.command
@@ -286,6 +287,18 @@ func (a *App) actionsCmd(event *tcell.EventKey) *tcell.EventKey {
 }
 
 func (a *App) openPalette(event *tcell.EventKey, resources bool) *tcell.EventKey {
+	mode := paletteActions
+	if resources {
+		mode = paletteResources
+	}
+	return a.showPicker(event, mode)
+}
+
+func (a *App) workflowsCmd(event *tcell.EventKey) *tcell.EventKey {
+	return a.showPicker(event, paletteWorkflows)
+}
+
+func (a *App) showPicker(event *tcell.EventKey, mode paletteMode) *tcell.EventKey {
 	if event != nil && a.Prompt().InCmdMode() {
 		return event
 	}
@@ -297,10 +310,13 @@ func (a *App) openPalette(event *tcell.EventKey, resources bool) *tcell.EventKey
 		a.Flash().Err(fmt.Errorf("Actions are unavailable in this view"))
 		return nil
 	}
-	p := &actionPalette{Picker: NewPicker(), owner: owner, app: a, resources: resources, tabs: paletteTabs}
-	if resources {
+	p := &actionPalette{Picker: NewPicker(), owner: owner, app: a, resources: mode == paletteResources, workflows: mode == paletteWorkflows, tabs: paletteTabs}
+	if p.resources {
 		p.tabs = resourceTabs
 	} else {
+		if p.workflows {
+			p.tabs = workflowTabs
+		}
 		p.target = actionTarget(owner, a.Config.ActiveContextName())
 		p.path = p.target.Path()
 	}

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright Authors of K9s
+// Modified for k9+; see NOTICE.
 
 package ui
 
@@ -110,7 +111,11 @@ func (*Tree) noopCmd(evt *tcell.EventKey) *tcell.EventKey {
 }
 
 func (t *Tree) toggleCollapseCmd(*tcell.EventKey) *tcell.EventKey {
+	if t.GetRoot() == nil {
+		return nil
+	}
 	t.expandNodes = !t.expandNodes
+	t.GetRoot().Expand()
 	t.GetRoot().Walk(func(node, parent *tview.TreeNode) bool {
 		if parent != nil {
 			node.SetExpanded(t.expandNodes)

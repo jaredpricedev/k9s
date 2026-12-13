@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright Authors of K9s
+// Modified for k9+; see NOTICE.
 
 package view
 
@@ -21,7 +22,7 @@ import (
 var (
 	keyValRX = regexp.MustCompile(`\A(\s*)([\w\-./\s]+):\s(.+)\z`)
 	keyRX    = regexp.MustCompile(`\A(\s*)([\w\-./\s]+):\s*\z`)
-	searchRX = regexp.MustCompile(`<<<("search_\d+")>>>(.+)<<<"">>>`)
+	searchRX = regexp.MustCompile(`<<<("search_\d+")>>>(.+?)<<<"">>>`)
 )
 
 const (
@@ -62,11 +63,12 @@ func colorizeYAML(style config.Yaml, raw string) string {
 }
 
 func enableRegion(s string) string {
-	if searchRX.MatchString(s) {
-		return strings.ReplaceAll(strings.ReplaceAll(s, "<<<", "["), ">>>", "]")
+	// Only translate generated search spans. Literal angle delimiters in
+	// configuration values or evidence must survive selection and copying.
+	if !strings.Contains(s, `<<<"search_`) {
+		return s
 	}
-
-	return s
+	return searchRX.ReplaceAllString(s, `[$1]$2[""]`)
 }
 
 func saveYAML(dir, name, raw string) (string, error) {

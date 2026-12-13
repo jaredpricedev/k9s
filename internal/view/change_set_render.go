@@ -11,10 +11,12 @@ import (
 	"github.com/derailed/k9s/internal/inspect"
 	"github.com/derailed/k9s/internal/logstream"
 	"github.com/derailed/k9s/internal/review"
-	"github.com/derailed/k9s/internal/ui"
 	"github.com/derailed/tcell/v2"
 	"github.com/derailed/tview"
+	"github.com/mattn/go-runewidth"
 )
+
+const changeSetNextTab, changeSetPreview = "Tab next", "p preview"
 
 func (v *changeSetView) render() {
 	if v.identityBar == nil {
@@ -57,49 +59,75 @@ func (v *changeSetView) renderChrome() {
 	uid := "UID unavailable; prepare exact named identity"
 	if target.UID != "" {
 		uid = "UID " + string(target.UID)[:min(12, len(target.UID))]
-	} else if v.plan != nil && v.focusedEntry < len(v.plan.Entries) && v.plan.Entries[v.focusedEntry].ExpectedAbsent {
+	} else if v.plan != nil && v.focusedEntry >= 0 && v.focusedEntry < len(v.plan.Entries) && v.plan.Entries[v.focusedEntry].ExpectedAbsent {
 		uid = "Reviewed named absence; create only"
 	}
 	sha := v.source.Identity.SHA256
 	source := uid + " · SHA " + sha[:min(12, len(sha))]
-	state := "NOT SUBMITTED · p prepare explicit dry-run"
-	if v.plan != nil {
-		selected := len(strings.Split(strings.TrimSuffix(v.selectionKey(), ","), ","))
-		state = fmt.Sprintf("Preview %s · %d selected · no atomic batch", v.plan.PreparedAt.UTC().Format("15:04:05Z"), selected)
+	state, keys := v.planStatus()
+	v.identityBar.SetText(releaseIdentity(v.app, changeSetSingleLine(identity), changeSetSingleLine(source), state, width))
+	v.tabsBar.SetText(releaseTabs(v.app, changeSetTabs, v.activeTab, width))
+	v.footer.SetText(releaseKeys(v.app, width, "Esc back", keys...))
+}
+
+// A plan can outlive a search. Count selected entries in the complete plan
+// and in the last Plan tab projection so a hidden target cannot look absent.
+func (v *changeSetView) planSelection() (selected, hidden int) {
+	for _, picked := range v.selected {
+		if picked {
+			selected++
+		}
 	}
-	if v.selectionKey() == "" && v.plan != nil {
-		state = "Preview retained · 0 selected · no atomic batch"
+	hidden = selected
+	for _, index := range v.rows {
+		if v.selected[index] {
+			hidden--
+		}
 	}
-	if v.loading {
-		state = "Dry-run pending · nothing persisted · x cancel"
-	}
-	if v.task != nil {
+	return selected, hidden
+}
+
+func (v *changeSetView) planStatus() (status string, hints []string) {
+	browse := []string{changeSetNextTab, releaseSearch, "5 evidence"}
+	switch {
+	case !v.destinationCurrent():
+		return "[~] Destination changed · reopen review", browse
+	case v.app.Config.IsReadOnly():
+		return "READ ONLY · preview / apply unavailable", browse
+	case v.loading:
+		return "[~] Server dry-run pending · nothing persisted", []string{"x cancel", "5 evidence"}
+	case v.task != nil:
 		receipt := v.task.receipt()
-		state = fmt.Sprintf("Task #%d · r receipts · x cancel remaining", receipt.ID)
+		if !receipt.Ended.IsZero() {
+			return fmt.Sprintf("Task #%d finished · 4 Outcomes for each target", receipt.ID), []string{"4 outcomes", "r receipt", changeSetPreview}
+		}
+		return fmt.Sprintf("Task #%d · 4 Outcomes for progress", receipt.ID), []string{"r receipt", "x cancel remaining", "4 outcomes"}
+	case v.plan == nil:
+		return "NOT SUBMITTED · preview required", []string{changeSetPreview, changeSetNextTab, releaseSearch}
+	case !time.Now().Before(v.plan.ExpiresAt):
+		return "[~] Preview expired · prepare again", []string{changeSetPreview, changeSetNextTab}
 	}
-	if !v.destinationCurrent() {
-		state = "Retained · destination changed; reopen"
+
+	selected, hidden := v.planSelection()
+	state := fmt.Sprintf("%d selected", selected)
+	if hidden > 0 {
+		state = fmt.Sprintf("[~] %d selected · %d hidden", selected, hidden)
 	}
-	if v.app.Config.IsReadOnly() {
-		state = "READ ONLY · preview / apply unavailable"
+	state += " · preview expires " + v.plan.ExpiresAt.UTC().Format(releaseTimeUTC) + " · non-atomic"
+	switch {
+	case v.activeTab != 0:
+		return state, []string{"1 plan", "g source", "o rollout", releaseSearch}
+	case len(v.rows) == 0:
+		return state, []string{releaseSearch, changeSetNextTab}
+	case selected == 0:
+		return state, []string{"Space select", "Enter changes", "m all eligible", releaseSearch}
+	default:
+		return state, []string{"Space select", "Enter changes", "a review apply", releaseSearch}
 	}
-	lines := []string{identity, source, state}
-	for index := range lines {
-		lines[index] = tview.Escape(ui.Truncate(changeSetSingleLine(lines[index]), width))
-	}
-	v.identityBar.SetText(strings.Join(lines, "\n"))
-	v.tabsBar.SetText(ui.TaskTabs(changeSetTabs, v.activeTab, width))
-	footer := "Space select · p preview · a apply · Tab · Esc back"
-	if width < 60 {
-		footer = "Space · p preview · a apply · Esc back"
-	}
-	if v.activeTab != 0 {
-		footer = "Tab next · r receipt · g source · Esc back"
-	}
-	v.footer.SetText(tview.Escape(ui.Truncate(footer, width)))
 }
 
 func (v *changeSetView) renderRows() {
+	p := v.app.Styles.Semantic()
 	v.table.Clear()
 	v.rows = nil
 	width := max(40, v.width)
@@ -108,7 +136,8 @@ func (v *changeSetView) renderRows() {
 		headings = append(headings, "Fields", "Precondition")
 	}
 	for column, heading := range headings {
-		v.table.SetCell(0, column, tview.NewTableCell(heading).SetSelectable(false).SetAttributes(tcell.AttrBold))
+		v.table.SetCell(0, column, tview.NewTableCell(heading).SetSelectable(false).SetAttributes(tcell.AttrBold).
+			SetBackgroundColor(p.Panel.Color()).SetTextColor(p.Focus.Color()))
 	}
 	count := len(v.initial)
 	if v.plan != nil {
@@ -127,39 +156,63 @@ func (v *changeSetView) renderRows() {
 		if index == v.focusedEntry {
 			selectedRow = row
 		}
-		picked := "[ ] "
-		if v.selected[index] {
-			picked = "[x] "
-		}
-		if v.plan == nil {
-			picked = "    "
-		}
-		v.table.SetCell(row, 0, tview.NewTableCell(tview.Escape(picked+changeSetSingleLine(label))).SetExpansion(1).SetMaxWidth(max(14, width/2)))
-		state := entry.State
-		if state == review.ChangeSetPrepared {
-			state = "PREVIEW ACCEPTED"
-		} else if state == review.ChangeSetBlocked {
-			state = "SOURCE REVIEW"
-		}
-		if v.plan == nil {
-			state = "NOT PREPARED"
-		}
-		v.table.SetCell(row, 1, tview.NewTableCell(tview.Escape(changeSetSingleLine(state))).SetMaxWidth(max(16, width/2-3)))
-		if width >= 80 {
-			v.table.SetCell(row, 2, tview.NewTableCell(fmt.Sprintf("%d", len(entry.Intent.Changes))))
-			precondition := "UID/RV unknown"
-			if entry.ExpectedAbsent {
-				precondition = "named absence"
-			} else if entry.Identity.UID != "" {
-				precondition = "UID " + string(entry.Identity.UID)[:min(8, len(entry.Identity.UID))] + " RV " + entry.ResourceVersion
-			}
-			v.table.SetCell(row, 3, tview.NewTableCell(tview.Escape(precondition)).SetMaxWidth(28))
-		}
+		v.renderPlanEntry(entry, row, index, label, width)
 	}
 	if len(v.rows) == 0 {
-		v.table.SetCell(1, 0, tview.NewTableCell("No matching targets; / clears search").SetSelectable(false))
+		// An empty projection has no actionable cursor. Keep prior marks for
+		// the explicit batch, but never toggle a hidden row with Space.
+		v.focusedEntry = -1
+		v.table.SetCell(1, 0, tview.NewTableCell("No matches · / edit search").SetSelectable(false))
+		v.renderChrome()
 	} else {
 		v.table.Select(selectedRow, 0)
+	}
+}
+
+func (v *changeSetView) renderPlanEntry(entry *review.ChangeSetEntry, row, index int, label string, width int) {
+	p := v.app.Styles.Semantic()
+	picked := "[ ] "
+	if v.selected[index] {
+		picked = "[x] "
+	}
+	state, color := entry.State, p.Warning
+	switch {
+	case v.plan == nil:
+		picked, state, color = "    ", "NOT PREPARED", p.Muted
+	case state == review.ChangeSetPrepared:
+		state, color = "PREVIEW ACCEPTED", p.Progress
+	case state == review.ChangeSetBlocked:
+		state = "SOURCE REVIEW"
+	case state == review.StateDenied || state == review.StateStale:
+		color = p.Failure
+	}
+	nameWidth := width - 19
+	if width >= 80 {
+		nameWidth = width - 48
+	}
+	// Preserve the resource name even when the kind and namespace are long.
+	label = changeSetSingleLine(label)
+	if runewidth.StringWidth(label) > nameWidth-len(picked) {
+		_, path, _ := strings.Cut(label, " ")
+		limit := nameWidth - len(picked)
+		if room := limit - runewidth.StringWidth(path) - 1; room >= 3 {
+			label = fitInvestigation(changeSetSingleLine(entry.Identity.Kind), room) + " " + path
+		} else {
+			label = runewidth.TruncatePrefix(path, limit, "…")
+		}
+	}
+	name := tview.Escape(picked + label)
+	v.table.SetCell(row, 0, tview.NewTableCell(name).SetExpansion(1).SetMaxWidth(nameWidth).SetTextColor(p.Text.Color()))
+	v.table.SetCell(row, 1, tview.NewTableCell(tview.Escape(changeSetSingleLine(state))).SetMaxWidth(16).SetTextColor(color.Color()))
+	if width >= 80 {
+		v.table.SetCell(row, 2, tview.NewTableCell(fmt.Sprintf("%d", len(entry.Intent.Changes))).SetAlign(tview.AlignRight).SetTextColor(p.Text.Color()))
+		precondition := "UID/RV unknown"
+		if entry.ExpectedAbsent {
+			precondition = "named absence"
+		} else if entry.Identity.UID != "" {
+			precondition = "UID " + string(entry.Identity.UID)[:min(8, len(entry.Identity.UID))] + " RV " + entry.ResourceVersion
+		}
+		v.table.SetCell(row, 3, tview.NewTableCell(tview.Escape(precondition)).SetMaxWidth(21).SetTextColor(p.Muted.Color()))
 	}
 }
 

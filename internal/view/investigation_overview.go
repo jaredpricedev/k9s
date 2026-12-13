@@ -51,14 +51,25 @@ func (d *inspectionDetails) initInvestigationTabs() {
 		if d.cmdBuff.IsActive() {
 			return event
 		}
-		d.selectInvestigationTab((d.activeTab + 1) % len(investigationTabs))
+		d.selectInvestigationTab((d.activeTab + 1) % len(d.tabStates))
 		return nil
 	}, true))
 	d.actions.Add(tcell.KeyBacktab, ui.NewKeyAction("Previous investigation tab", func(event *tcell.EventKey) *tcell.EventKey {
 		if d.cmdBuff.IsActive() {
 			return event
 		}
-		d.selectInvestigationTab((d.activeTab + len(investigationTabs) - 1) % len(investigationTabs))
+		d.selectInvestigationTab((d.activeTab + len(d.tabStates) - 1) % len(d.tabStates))
+		return nil
+	}, true))
+	d.actions.Add(ui.KeyT, ui.NewKeyAction("Incident timeline", func(event *tcell.EventKey) *tcell.EventKey {
+		if d.cmdBuff.IsActive() {
+			return event
+		}
+		if d.activeTab == timelineTab {
+			d.selectInvestigationTab(d.beforeTimeline)
+		} else {
+			d.selectInvestigationTab(timelineTab)
+		}
 		return nil
 	}, true))
 	d.actions.Add(ui.Key6, ui.NewKeyAction("Changes: choose comparison A", func(event *tcell.EventKey) *tcell.EventKey {
@@ -102,11 +113,14 @@ func (d *inspectionDetails) podLogsAvailability() string {
 }
 
 func (d *inspectionDetails) selectInvestigationTab(tab int) {
-	if tab < 0 || tab >= len(investigationTabs) || tab == d.activeTab {
+	if tab < 0 || tab >= len(d.tabStates) || tab == d.activeTab {
 		return
 	}
 	row, col := d.text.GetScrollOffset()
 	d.tabStates[d.activeTab] = investigationTabState{query: d.inspectionQuery, region: d.currentRegion, row: row, col: col}
+	if tab == timelineTab {
+		d.beforeTimeline = d.activeTab
+	}
 	d.activeTab = tab
 	d.text.SetWrap(tab == investigationEvidenceTab)
 	state := d.tabStates[tab]
@@ -137,7 +151,7 @@ func (d *inspectionDetails) Draw(screen tcell.Screen) {
 		}
 		d.renderInvestigationChrome()
 	}
-	d.Flex.Draw(screen)
+	d.Details.Draw(screen)
 }
 
 func (d *inspectionDetails) renderInvestigationChrome() {
@@ -182,7 +196,11 @@ func (d *inspectionDetails) renderInvestigationChrome() {
 			detailStyled(p.Muted.String(), "", fitInvestigation(second, width)) + "\n" +
 			detailStyled(p.Warning.String(), "", fitInvestigation(third, width)))
 	}
-	d.tabsBar.SetText(ui.TaskTabs(investigationTabs, d.activeTab, width))
+	if d.activeTab == timelineTab {
+		d.tabsBar.SetText(detailStyled(p.Focus.String(), "bu", "[t Timeline]") + "  " + fitInvestigation("1 Overview  3 Events  5 Evidence  Tab next", max(1, width-14)))
+	} else {
+		d.tabsBar.SetText(releaseTabs(d.app, investigationTabs, d.activeTab, width-13) + "  " + detailStyled(p.Category.String(), "b", "t Timeline"))
+	}
 }
 
 func (d *inspectionDetails) investigationWidth() int {
@@ -203,6 +221,8 @@ func (d *inspectionDetails) investigationTabText() string {
 		return investigationContainers(i, width)
 	case 2:
 		return investigationEvents(i, width)
+	case timelineTab:
+		return investigationTimeline(i, width, d.app.Config.K9s.UI.NoIcons)
 	case 3:
 		return investigationResources(i, width, false)
 	default:

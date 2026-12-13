@@ -25,6 +25,7 @@ const maintenanceTitle = "Maintenance"
 
 type maintenanceView struct {
 	*Details
+	navigator                    *reviewNavigator
 	origin                       ResourceViewer
 	target                       SelectedResourceTarget
 	session                      *operationSession
@@ -119,7 +120,9 @@ func (v *maintenanceView) Init(ctx context.Context) error {
 	v.identityBar = tview.NewTextView().SetDynamicColors(true).SetWrap(false)
 	v.tabsBar = tview.NewTextView().SetDynamicColors(true).SetWrap(false)
 	v.footer = tview.NewTextView().SetDynamicColors(true).SetWrap(false)
-	v.Flex.Clear().SetDirection(tview.FlexRow).AddItem(v.identityBar, 3, 0, false).AddItem(v.tabsBar, 1, 0, false).AddItem(v.text, 0, 1, true).AddItem(v.footer, 1, 0, false)
+	v.navigator = newReviewNavigator(v.Details, maintenance.Tabs, &v.activeTab, v.selectTab, v.reviewStats)
+	v.Flex.Clear().SetDirection(tview.FlexRow).AddItem(v.identityBar, 3, 0, false).
+		AddItem(v.tabsBar, 1, 0, false).AddItem(v.navigator, 0, 1, true).AddItem(v.footer, 1, 0, false)
 	v.bindMaintenanceKeys()
 	v.render()
 	return nil
@@ -192,6 +195,7 @@ func (v *maintenanceView) Draw(screen tcell.Screen) {
 		return
 	}
 	_, _, width, height := v.GetInnerRect()
+	width = v.navigator.contentWidth(width, height)
 	changed := width != v.width || height != v.height
 	v.width, v.height = width, height
 	if v.task != nil {
@@ -353,12 +357,8 @@ func (v *maintenanceView) renderChrome() {
 	if !v.destinationCurrent() {
 		state = retainedDestinationChanged
 	}
-	lines := []string{identity, source, state}
-	for index, line := range lines {
-		lines[index] = tview.Escape(ui.Truncate(logstream.SafeText(line), width))
-	}
-	v.identityBar.SetText(strings.Join(lines, "\n"))
-	v.tabsBar.SetText(ui.TaskTabs(maintenance.Tabs, v.activeTab, width))
+	v.identityBar.SetText(reviewIdentity(v.app, identity, source, state, width))
+	v.tabsBar.SetText(releaseTabs(v.app, maintenance.Tabs, v.activeTab, width))
 	footer := "d drain  c/u cordon  r refresh  Esc back"
 	if width >= 60 {
 		footer = "d drain  c cordon  u uncordon  r refresh  Esc back"

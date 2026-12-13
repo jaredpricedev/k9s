@@ -31,7 +31,7 @@ type localSessions struct {
 	selectedID             string
 	details                bool
 	started                bool
-	narrow                 bool
+	narrow, split          bool
 	width                  int
 	selectionInvalidated   bool
 	notice                 string
@@ -146,14 +146,19 @@ func (v *localSessions) StylesChanged(styles *config.Styles) {
 		view.SetBackgroundColor(canvas)
 		view.SetTextColor(text)
 	}
+	v.detail.SetBackgroundColor(p.Panel.Color())
+	v.detail.SetTextColor(config.ReadableForeground(p.Text.Color(), p.Panel.Color()))
 	v.table.SetBackgroundColor(canvas)
 	v.table.SetSelectedStyle(tcell.StyleDefault.Background(p.Selected.Color()).Foreground(config.ReadableForeground(text, p.Selected.Color())).Bold(true))
 	v.render()
 }
 
 func (v *localSessions) Draw(screen tcell.Screen) {
-	_, _, width, _ := v.GetInnerRect()
-	if width != v.width {
+	_, _, width, height := v.GetInnerRect()
+	split := width >= 118 && height >= 20
+	if width != v.width || split != v.split {
+		v.split = split
+		v.configureLayout()
 		v.width = width
 		v.narrow = width < 72
 		v.render()
@@ -235,10 +240,17 @@ func (v *localSessions) key(event *tcell.EventKey) *tcell.EventKey {
 }
 func (v *localSessions) configureLayout() {
 	v.Clear()
-	v.detail.SetWrap(v.details).SetWordWrap(v.details)
+	v.detail.SetBorderPadding(0, 0, 0, 0)
+	if v.split && !v.details {
+		v.detail.SetBorderPadding(1, 0, 2, 1)
+	}
+	v.detail.SetWrap(v.details || v.split).SetWordWrap(v.details || v.split)
 	v.AddItem(v.header, 2, 0, false)
 	if v.details {
 		v.AddItem(v.detail, 0, 1, true)
+	} else if v.split {
+		row := tview.NewFlex().SetDirection(tview.FlexColumn).AddItem(v.table, 0, 1, true).AddItem(v.detail, 46, 0, false)
+		v.AddItem(row, 0, 1, true)
 	} else {
 		v.AddItem(v.table, 0, 1, true).AddItem(v.detail, 4, 0, false)
 	}
@@ -316,6 +328,16 @@ func (v *localSessions) renderSelection() {
 		}
 	} else if v.details {
 		v.detail.SetText(localSessionDetails(&record))
+	} else if v.split {
+		d := &record.Spec.Destination
+		body := fmt.Sprintf("SESSION  %s\n%s  %s\n%s\n\nDESTINATION\n%s\n%s/%s\nUID %s\nContainer  %s\nBinding    %s\n\nRECENT ACTIVITY · UTC\n",
+			record.ID, strings.ToUpper(string(record.State)), record.Spec.Kind, record.Spec.Label, d.Context, d.Namespace, d.Name, d.UID, d.Container, record.Spec.Binding)
+		var recent strings.Builder
+		for i := len(record.Events) - 1; i >= max(0, len(record.Events)-3); i-- {
+			event := record.Events[i]
+			fmt.Fprintf(&recent, "%s  %s\n", event.At.UTC().Format("15:04:05"), event.Message)
+		}
+		v.detail.SetText(body + recent.String()).ScrollToBeginning()
 	} else {
 		destination := &record.Spec.Destination
 		target := destination.Name

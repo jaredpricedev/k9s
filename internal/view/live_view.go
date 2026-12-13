@@ -33,6 +33,8 @@ const (
 type LiveView struct {
 	*tview.Flex
 
+	document                  documentFrame
+	lastSearch                string
 	title                     string
 	model                     model.ResourceViewer
 	text                      *tview.TextView
@@ -69,6 +71,8 @@ func NewLiveView(app *App, title string, m model.ResourceViewer) *LiveView {
 	return &v
 }
 
+func (*LiveView) CompactWorkspace() bool { return true }
+
 func (*LiveView) SetCommand(*cmd.Interpreter)            {}
 func (*LiveView) SetFilter(string, bool)                 {}
 func (*LiveView) SetLabelSelector(labels.Selector, bool) {}
@@ -85,8 +89,6 @@ func (v *LiveView) Init(_ context.Context) error {
 	}
 	v.text.SetScrollable(true).SetWrap(true).SetRegions(true)
 	v.text.SetDynamicColors(true)
-	v.text.SetHighlightColor(tcell.ColorOrange)
-	v.SetTitleColor(tcell.ColorAqua)
 	v.SetInputCapture(v.keyboard)
 	v.SetBorderPadding(0, 0, 1, 1)
 	v.updateTitle()
@@ -114,16 +116,25 @@ func (v *LiveView) InCmdMode() bool {
 
 // ResourceFailed notifies when there is an issue.
 func (v *LiveView) ResourceFailed(err error) {
-	v.text.SetTextAlign(tview.AlignCenter)
-	x, _, w, _ := v.GetRect()
-	v.text.SetText(cowTalk(err.Error(), x+w))
+	v.app.QueueUpdateDraw(func() {
+		v.document.invalidate()
+		v.text.SetTextAlign(tview.AlignCenter)
+		v.text.SetText(wbText(err.Error()))
+		v.currentRegion, v.maxRegions = 0, 0
+	})
 }
 
 // ResourceChanged notifies when the filter changes.
 func (v *LiveView) ResourceChanged(lines []string, matches fuzzy.Matches) {
 	v.app.QueueUpdateDraw(func() {
+		v.document.invalidate()
 		v.text.SetTextAlign(tview.AlignLeft)
-		v.currentRegion, v.maxRegions = 0, len(matches)
+		query := v.cmdBuff.GetText()
+		keep := query == v.lastSearch && v.maxRegions > 0
+		v.lastSearch, v.maxRegions = query, len(matches)
+		if !keep || v.currentRegion >= v.maxRegions {
+			v.currentRegion = 0
+		}
 
 		if v.text.GetText(true) == "" {
 			v.text.ScrollToBeginning()
@@ -134,7 +145,9 @@ func (v *LiveView) ResourceChanged(lines []string, matches fuzzy.Matches) {
 		v.text.Highlight()
 		if v.currentRegion < v.maxRegions {
 			v.text.Highlight("search_" + strconv.Itoa(v.currentRegion))
-			v.text.ScrollToHighlight()
+			if !keep {
+				v.text.ScrollToHighlight()
+			}
 		}
 		v.updateTitle()
 	})
@@ -234,9 +247,12 @@ func (v *LiveView) keyboard(evt *tcell.EventKey) *tcell.EventKey {
 
 // StylesChanged notifies the skin changed.
 func (v *LiveView) StylesChanged(s *config.Styles) {
-	v.SetBackgroundColor(s.BgColor())
-	v.text.SetTextColor(s.FgColor())
-	v.SetBorderFocusColor(s.Frame().Border.FocusColor.Color())
+	p := s.Semantic()
+	v.SetBackgroundColor(p.Canvas.Color())
+	v.text.SetBackgroundColor(p.Canvas.Color())
+	v.text.SetTextColor(config.ReadableForeground(p.Text.Color(), p.Canvas.Color()))
+	v.text.SetHighlightColor(p.Warning.Color())
+	v.SetBorderFocusColor(p.Focus.Color())
 }
 
 // Actions returns menu actions.
@@ -320,7 +336,7 @@ func (v *LiveView) setFullScreen(isFullScreen bool) {
 }
 
 func (v *LiveView) nextCmd(evt *tcell.EventKey) *tcell.EventKey {
-	if v.cmdBuff.Empty() {
+	if v.cmdBuff.Empty() || v.maxRegions == 0 {
 		return evt
 	}
 
@@ -336,7 +352,7 @@ func (v *LiveView) nextCmd(evt *tcell.EventKey) *tcell.EventKey {
 }
 
 func (v *LiveView) prevCmd(evt *tcell.EventKey) *tcell.EventKey {
-	if v.cmdBuff.Empty() {
+	if v.cmdBuff.Empty() || v.maxRegions == 0 {
 		return evt
 	}
 
@@ -410,7 +426,7 @@ func (v *LiveView) updateTitle() {
 	}
 	var fmat string
 	if v.model != nil {
-		fmat = fmt.Sprintf(liveViewTitleFmt, v.title, v.model.GetPath())
+		fmat = fmt.Sprintf(liveViewTitleFmt, wbText(v.title), wbText(v.model.GetPath()))
 	}
 
 	var (
@@ -425,6 +441,6 @@ func (v *LiveView) updateTitle() {
 	if v.maxRegions > 0 {
 		buff += fmt.Sprintf("[%d:%d]", v.currentRegion+1, v.maxRegions)
 	}
-	fmat += fmt.Sprintf(ui.SearchFmt, buff)
+	fmat += fmt.Sprintf(ui.SearchFmt, wbText(buff))
 	v.SetTitle(ui.SkinTitle(fmat, &styles))
 }

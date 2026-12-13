@@ -240,6 +240,10 @@ func (w *desiredReviewView) StylesChanged(styles *config.Styles) {
 		v.SetBackgroundColor(canvas)
 		v.SetTextColor(text)
 	}
+	for _, bar := range []*tview.TextView{w.header, w.footer} {
+		bar.SetBackgroundColor(p.Panel.Color())
+		bar.SetTextColor(config.ReadableForeground(p.Text.Color(), p.Panel.Color()))
+	}
 	w.prompt.SetFieldBackgroundColor(p.Panel.Color()).SetFieldTextColor(text).SetLabelColor(p.Focus.Color())
 	w.render()
 }
