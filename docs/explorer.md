@@ -21,6 +21,78 @@
 
 ![A selected Pod with a failing readiness check and seven restarts](evidence/explorer/explorer-136.png)
 
+## Follow placement and recovery
+
+Press **F6** in Pods, or search for `Pod board` in **Ctrl-O**. The table
+keeps its cursor, marks and commands. A filter such as `/payment` or
+**Ctrl-Z** narrows both the table and the board. Press **F6** again to
+return the space to the table.
+
+![Pod board during a three-node K3s incident](evidence/explorer/board-k3s.png)
+
+- **F7** visits nodes by name, then Pods without a node assignment. It
+  selects the first flagged Pod on that node, or its first result if none
+  are flagged. Only nodes in the current results appear.
+- The highlighted marker follows the cursor. A `!` means at least one Pod
+  in that cell is flagged. With mouse support enabled, click a node name
+  or a marker. A grouped marker selects its first flagged Pod when possible.
+- **Ready** counts running Pods with all containers ready and no failing
+  check. Completed Jobs do not count as running. The second bar shows the
+  fraction of Pods with a nonzero restart count. Restart totals belong to
+  the current Pods and can fall when Kubernetes replaces a Pod.
+- **CPU** and **memory** sum reported table values in millicores and MiB.
+  Their bars show sample coverage. For example, `17/19 sampled` excludes
+  two Pods from that total. If there are no samples the value is `n/a`.
+  These sums can differ from cluster totals due to scope, timing and rounding.
+- **Recent changes** in the side inspector holds up to five observed changes
+  to result membership, status, readiness or restarts. Times are local
+  observation times. A Pod leaving the results can have several causes.
+  Use Kubernetes events for a fuller history. Changing filters, namespace
+  or session resets the list. Closing the board clears it.
+
+The board reads the current table without opening another watch. Short
+terminals drop the placement rows first, then the summary. Hide the stacked
+inspector with **F4** to make room.
+
+## Try the storefront lab
+
+Use a disposable Linux Kubernetes cluster with a fresh `storefront` namespace.
+Run these commands from the repository root. The example creates ten
+Deployments and nine internal Services. The 19 BusyBox Pods use synthetic
+traffic and logs. Three workloads deliberately fail. Metrics are optional.
+
+```sh
+kubectl config current-context
+kubectl create namespace storefront
+python3 docs/examples/storefront.py | kubectl apply -f -
+k9plus --readonly -n storefront -c pods
+```
+
+Once the other workloads settle, press **F6** and use **F3** to visit the
+three failures. Open the payment worker with `l`, then press **F3** and
+**Enter** to inspect the error. The parsed field names `QUEUE_NAME`.
+Press **Esc** twice to return to the board.
+
+| Workload | What to look for | Cause |
+| --- | --- | --- |
+| fulfillment | Pending, in Unassigned | Its node selector matches no lab node. |
+| payment-worker | Error or CrashLoopBackOff, exit 78 | The queue name is missing. |
+| recommendations | Running, 0/1 ready | The HTTP readiness probe requests a missing path. |
+
+In a second shell on the same disposable cluster, apply the healthy version.
+Follow rollout progress in the first shell until all 19 Pods are ready.
+
+```sh
+python3 docs/examples/storefront.py --healthy | kubectl apply -f -
+kubectl -n storefront get deployments
+```
+
+Reapply the original manifest to replay the incident. When finished,
+discard the lab or remove only the example workloads with
+`python3 docs/examples/storefront.py | kubectl delete -f -`.
+
+[Watch the recorded recovery](evidence/explorer/recovery.gif) · [Capture details](evidence/explorer/README.md)
+
 ## Read the table
 
 The count and strip above the headers use the same checks as **Ctrl-Z**

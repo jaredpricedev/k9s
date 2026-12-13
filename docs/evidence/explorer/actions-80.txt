@@ -2,8 +2,8 @@
   enter  View   d  Describe   /  Filter Mode         ctrl+o  Actions   ?  Help
   pods(apps)[22]                             ------!---!-------!-!-  4 flagged
 
-    NAME^                    READY STATUS             RESTARTS AGE
-    billing-events-…79-hj9pj 1/1   Running                   1 6h32m
+    NAME^                           READY STATUS             RESTARTS AGE
+    billing-events-68f7466879-hj9pj 1/1   Running                   1 6h32m
 ┌ Actions  apps/checkout-api-5d9cf56d7b-jz2vf ─────────────────────────────────┐
 │ / logs                                                             2 results │
 │ All  Pinned  Inspect  Navigate  Filter  Export  Change                       │

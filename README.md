@@ -12,14 +12,15 @@ endorsed by the k9s maintainers.
 
 The app displays **k9+**; its command and package name are **`k9plus`**.
 
-![A selected CrashLoopBackOff Pod with its readiness, restarts and next investigation steps](docs/evidence/explorer/explorer-136.png)
+![Live Pod board with 16 of 19 Pods ready, three flagged and a crash-looping payment worker](docs/evidence/explorer/board-k3s.png)
 
-Press **F1** and type a resource kind. In a Pod list, use **F3** and **F5** to
-move between flagged rows without losing the rest of the list. **F4** toggles
-the inspector. **Ctrl-O** finds actions for the selection, and **Ctrl-P** inside
-either picker pins a favorite for this session.
+Open Pods with **F1** and press **F6** to see placement, readiness, restarts
+and measured usage for the current results. **F7** moves between nodes.
+**F3** and **F5** jump between flagged rows. **F4** toggles the inspector.
+Search for actions with **Ctrl-O** and pin favorites with **Ctrl-P** in
+either picker.
 
-[Explore the keyboard workflow](docs/explorer.md) · [See terminal captures at both sizes](docs/evidence/explorer/README.md)
+[Watch a K3s recovery](docs/evidence/explorer/recovery.gif) · [Try the lab](docs/explorer.md#try-the-storefront-lab) · [Explore the keyboard workflow](docs/explorer.md)
 
 ## Native Cilium / Hubble
 
@@ -95,6 +96,7 @@ and [Hubble measurements](docs/hubble-performance-2026-10-04.md).
 | --- | --- |
 | Search resources / actions | `F1` / `Ctrl-O`, then type or use `Tab` to change category |
 | Jump to the next / previous fault or log warning | `F3` / `F5` |
+| Toggle Pod board / move to next node | `F6` / `F7` |
 | Toggle resource inspector / wide columns | `F4` / `Ctrl-W` |
 | Browse pods / deployments / logs | `:pods`, `:deployments`, `l` |
 | Saved scopes / daily queue / scoped search | `:workspace` / `:daily` / `:inventory` |

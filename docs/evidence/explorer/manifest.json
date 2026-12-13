@@ -1,5 +1,5 @@
 {
-  "binary_sha256": "99c1a88569b5c1362190a5f84d9b451b6c5609bc941e8d10a5ea03b5efb09ba3",
+  "binary_sha256": "f13a7b3d51869804f66d47b3ffbc2446b760efe03b61746bf832a911a6fd796d",
   "result": "passed",
   "captures": [
     {
@@ -13,7 +13,20 @@
       "color_mode": "true-color",
       "width": 80,
       "height": 24,
-      "captured_at": "2026-12-13T00:26:28.818772+00:00"
+      "captured_at": "2026-12-13T01:14:43.966233+00:00"
+    },
+    {
+      "file": "board-80.png",
+      "expected": [
+        "POD BOARD",
+        "18/22 ready",
+        "F7 Next node"
+      ],
+      "source": "actual PTY terminal cells; disposable local API fixture",
+      "color_mode": "true-color",
+      "width": 80,
+      "height": 24,
+      "captured_at": "2026-12-13T01:14:44.981820+00:00"
     },
     {
       "file": "actions-80.png",
@@ -26,7 +39,7 @@
       "color_mode": "true-color",
       "width": 80,
       "height": 24,
-      "captured_at": "2026-12-13T00:26:29.602806+00:00"
+      "captured_at": "2026-12-13T01:14:46.203021+00:00"
     },
     {
       "file": "resources-80.png",
@@ -40,7 +53,7 @@
       "color_mode": "true-color",
       "width": 80,
       "height": 24,
-      "captured_at": "2026-12-13T00:26:31.122478+00:00"
+      "captured_at": "2026-12-13T01:14:47.666883+00:00"
     },
     {
       "file": "explorer-136.png",
@@ -53,7 +66,20 @@
       "color_mode": "true-color",
       "width": 136,
       "height": 34,
-      "captured_at": "2026-12-13T00:26:33.915693+00:00"
+      "captured_at": "2026-12-13T01:14:50.565388+00:00"
+    },
+    {
+      "file": "board-136.png",
+      "expected": [
+        "POD BOARD",
+        "18/22 ready",
+        "F7 Next node"
+      ],
+      "source": "actual PTY terminal cells; disposable local API fixture",
+      "color_mode": "true-color",
+      "width": 136,
+      "height": 34,
+      "captured_at": "2026-12-13T01:14:51.387628+00:00"
     },
     {
       "file": "actions-136.png",
@@ -66,7 +92,7 @@
       "color_mode": "true-color",
       "width": 136,
       "height": 34,
-      "captured_at": "2026-12-13T00:26:34.879278+00:00"
+      "captured_at": "2026-12-13T01:14:52.540645+00:00"
     },
     {
       "file": "resources-136.png",
@@ -80,7 +106,7 @@
       "color_mode": "true-color",
       "width": 136,
       "height": 34,
-      "captured_at": "2026-12-13T00:26:36.537221+00:00"
+      "captured_at": "2026-12-13T01:14:54.075777+00:00"
     }
   ]
 }

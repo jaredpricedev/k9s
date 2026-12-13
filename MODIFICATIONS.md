@@ -96,6 +96,9 @@ table fields and the pickers recheck their targets before dispatch.
 journey cover wide and narrow layouts. Operator testing added hidden-mark
 warnings, marked UID checks, explicit confirmation for Pod Kill, exact API
 matching, durable load errors and Kubernetes log severity detection.
+The Pod board maps placement, sampled resource usage and recent changes
+in the current results. A disposable storefront example reproduces the
+three failure modes shown in the live K3s terminal captures.
 
 ## Changed files relative to upstream
 
@@ -673,11 +676,18 @@ assembled separately for distributions and are not source inventory entries.
 - `docs/evidence/explorer/actions-136.txt`
 - `docs/evidence/explorer/actions-80.png`
 - `docs/evidence/explorer/actions-80.txt`
+- `docs/evidence/explorer/board-136.png`
+- `docs/evidence/explorer/board-136.txt`
+- `docs/evidence/explorer/board-80.png`
+- `docs/evidence/explorer/board-80.txt`
+- `docs/evidence/explorer/board-k3s.png`
+- `docs/evidence/explorer/board-k3s.txt`
 - `docs/evidence/explorer/explorer-136.png`
 - `docs/evidence/explorer/explorer-136.txt`
 - `docs/evidence/explorer/explorer-80.png`
 - `docs/evidence/explorer/explorer-80.txt`
 - `docs/evidence/explorer/manifest.json`
+- `docs/evidence/explorer/recovery.gif`
 - `docs/evidence/explorer/resources-136.png`
 - `docs/evidence/explorer/resources-136.txt`
 - `docs/evidence/explorer/resources-80.png`

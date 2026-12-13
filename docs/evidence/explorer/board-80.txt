@@ -1,0 +1,24 @@
+ k9+   [RO] CONNECTED ctx:demo-dev ns:apps   metrics:unavailable  F2:destination
+  enter  View   d  Describe   /  Filter Mode         ctrl+o  Actions   ?  Help
+ POD BOARD   pods(apps)[22]                  ------!---!-------!-!-  4 flagged
+
+  18/22 ready        8 restarts          n/a CPU            n/a memory
+  4 flagged          2 affected          0/22 sampled       0/22 sampled
+  =============---   =----------------   ----------------   -----------------
+
+ PLACEMENT      PODS   ! flagged                READY   FLAGS     CPU      MEM
+   worker-01    . . . . . !                       5/6       1     n/a      n/a
+   worker-02    . . . . . .                       6/6       0     n/a      n/a
+ > worker-03    . ! ! . !                         2/5       3     n/a      n/a
+   worker-04    . . . . .                         5/5       0     n/a      n/a
+
+    NAME^                           READY STATUS             RESTARTS AGE
+    billing-events-68f7466879-hj9pj 1/1   Running                   1 6h32m
+    cache-primary-0                 1/1   Running                   0 5h9m
+    cache-replica-0                 1/1   Running                   0 22m
+  > checkout-api-5d9cf56d7b-jz2vf   0/1   CrashLoopBackOff          7 160m
+    checkout-api-5d9cf56d7b-z3jlt   1/1   Running                   0 20m
+    currency-worker-945fb7647-zhw2p 1/1   Running                   0 12h
+    dashboard-655ccfdf7c-xg5sq      1/1   Running                   0 3h4m
+  F6 Table   F7 Next node   F3 Next fault   F4 Inspector   F5 Previous  7 / 22
+  <pod>     F1 Resources   : Command   [ ] History   - Last view
