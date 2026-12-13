@@ -69,6 +69,9 @@ func (f *Flash) Watch(ctx context.Context, c model.FlashChan) {
 	}
 }
 
+// Busy reports whether a notification currently owns the bottom line.
+func (f *Flash) Busy() bool { return f.message.Text != "" }
+
 // SetMessage sets flash message and level.
 func (f *Flash) SetMessage(m model.LevelMessage) {
 	fn := func() {

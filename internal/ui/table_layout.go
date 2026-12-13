@@ -111,10 +111,11 @@ func (t *Table) fitColumns(data *model1.TableData, pads MaxyPad) {
 		if name == "NODE" {
 			size = min(size, 24)
 		}
-		if remaining < size+1 && width >= 96 && cols["NAME"] > 24 {
-			give := min(cols["NAME"]-24, size+1-remaining)
-			cols["NAME"] -= give
-			remaining += give
+		// Leave enough space for the replica suffix. Never take space
+		// from the name unless the new column will actually fit.
+		if deficit := size + 1 - remaining; deficit > 0 && (width >= 96 || name == "AGE") && cols["NAME"]-deficit >= 24 {
+			cols["NAME"] -= deficit
+			remaining += deficit
 		}
 		if remaining >= size+1 {
 			reserve(name, size)
@@ -176,6 +177,10 @@ func (t *Table) fitStatusColumns(data *model1.TableData, pads MaxyPad, width int
 // surface plus an ASCII marker. Each selected cell retains its own severity.
 func (t *Table) Draw(screen tcell.Screen) {
 	selectRows, selectColumns := t.GetSelectable()
+	if t.explorer.enabled {
+		t.prepareExplorer()
+		defer t.drawExplorer(screen)
+	}
 	_, _, width, _ := t.GetInnerRect()
 	if t.styles != nil && width != t.layoutWidth && t.model != nil && t.model.Peek().HeaderCount() > 0 {
 		t.Refresh()

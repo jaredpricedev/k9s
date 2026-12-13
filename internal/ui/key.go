@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright Authors of K9s
+// Modified for k9+; see NOTICE.
 
 package ui
 
@@ -11,6 +12,10 @@ func init() {
 
 func initKeys() {
 	tcell.KeyNames[KeyHelp] = "?"
+	tcell.KeyNames[KeyDash] = "-"
+	tcell.KeyNames[KeyColon] = ":"
+	tcell.KeyNames[KeyLeftBracket] = "["
+	tcell.KeyNames[KeyRightBracket] = "]"
 	tcell.KeyNames[KeySlash] = "/"
 	tcell.KeyNames[KeySpace] = "space"
 

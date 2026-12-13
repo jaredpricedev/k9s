@@ -142,24 +142,31 @@ func (m *Menu) buildCompact() {
 	if width == 0 {
 		width = 80
 	}
-	styles := m.styles.Frame()
-	styles.Menu.FgColor, styles.Menu.KeyColor = p.Text, p.Focus
+	keyColor, textColor := ReadableTag(p.Focus, p.Selected), ReadableTag(p.Text, p.Canvas)
+	item := func(h model.MenuHint) string {
+		key := keyConv(strings.ToLower(h.Mnemonic))
+		// A single upper-case shortcut means Shift, which must remain visible.
+		if len(h.Mnemonic) == 1 {
+			key = h.Mnemonic
+		}
+		return fmt.Sprintf(" [%s:%s:b] %s [%s:-:-] %s ", keyColor, p.Selected, tview.Escape(key), textColor, tview.Escape(h.Description))
+	}
 	var suffix string
 	for _, hint := range reserve {
-		suffix += formatPlainMenu(hint, 0, &styles)
+		suffix += item(hint)
 	}
 	budget := width - tview.TaggedStringWidth(suffix)
 	var line string
 	for _, hint := range primary {
-		item := formatPlainMenu(hint, 0, &styles)
-		size := tview.TaggedStringWidth(item)
+		part := item(hint)
+		size := tview.TaggedStringWidth(part)
 		if size > budget {
 			continue
 		}
-		line += item
+		line += part
 		budget -= size
 	}
-	line += suffix
+	line += strings.Repeat(" ", max(0, budget-1)) + suffix
 	m.SetCell(0, 0, tview.NewTableCell(line).SetBackgroundColor(p.Canvas.Color()))
 }
 

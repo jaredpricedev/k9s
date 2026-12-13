@@ -1,0 +1,371 @@
+// SPDX-License-Identifier: Apache-2.0
+// Modified for k9+; see NOTICE.
+
+package ui
+
+import (
+	"fmt"
+	"sort"
+	"strings"
+
+	"github.com/derailed/k9s/internal/config"
+	"github.com/derailed/k9s/internal/logstream"
+	"github.com/derailed/k9s/internal/model1"
+	"github.com/derailed/tcell/v2"
+	"github.com/derailed/tview"
+	"github.com/mattn/go-runewidth"
+)
+
+const explorerStatus = "STATUS"
+
+// The explorer is opt-in for resource browsers. Help, custom pickers and
+// embedded tables keep their own presentation and selection semantics.
+type explorer struct {
+	enabled, automatic, open bool
+	hasChecks                bool
+	faults                   []int // one-based indexes in the sorted, rendered projection
+	side, below              int
+}
+
+func (t *Table) EnableExplorer() {
+	t.explorer = explorer{enabled: true, automatic: true}
+	t.SetBorder(false)
+}
+
+// ToggleInspector changes this browser's preference, including across resizes.
+func (t *Table) ToggleInspector() {
+	e := &t.explorer
+	e.open, e.automatic = e.side+e.below == 0, false
+}
+
+func (t *Table) prepareExplorer() {
+	x, y, w, h := t.GetRect()
+	e := &t.explorer
+	e.side, e.below = 0, 0
+	if (e.automatic && !t.wide || e.open) && w >= 120 && h >= 16 {
+		e.side = min(46, w/3)
+	} else if e.open && h >= 12 && w >= 42 {
+		e.below = min(9, h/2)
+	}
+	t.SetBorderPadding(min(2, h/5), min(1, h/5)+e.below, 2, 2+e.side)
+	// Reset tview's cached inner rect before column fitting and hit testing.
+	t.SetRect(x, y, w, h)
+}
+
+func (t *Table) FaultAvailability() string {
+	if !t.explorer.hasChecks {
+		return "This table has no fault checks"
+	}
+	if len(t.explorer.faults) == 0 {
+		return "No faults in the current results"
+	}
+	return ""
+}
+
+// JumpFault follows the same VALID field as Ctrl-Z without modifying the query,
+// the sort order, the selection's marks or the rows under investigation.
+func (t *Table) JumpFault(reverse bool) {
+	rows := t.explorer.faults
+	if len(rows) == 0 {
+		return
+	}
+	current := t.GetSelectedRowIndex()
+	i := sort.SearchInts(rows, current+1)
+	if reverse {
+		i = sort.SearchInts(rows, current) - 1 + len(rows)
+	}
+	t.Select(rows[i%len(rows)], 0)
+}
+
+func (t *Table) drawExplorer(sc tcell.Screen) {
+	x, y, w, h := t.GetRect()
+	if h < 5 || w < 10 {
+		return
+	}
+	e, p := &t.explorer, t.styles.Semantic()
+	main := w - e.side
+	left, top, _, rows := t.GetInnerRect()
+	selected := t.GetSelectedRowIndex()
+	count := max(0, t.GetRowCount()-1)
+	offset, _ := t.GetOffset()
+	// Keep the entire header and cursor visually continuous through gaps
+	// between right-aligned numeric columns and the end of the viewport.
+	if t.GetRowCount() > 0 {
+		washLine(sc, x, top, main, p.Panel.Color())
+	}
+	if selected > offset && selected <= count && selected-offset < rows {
+		washLine(sc, x, top+selected-offset, main, p.Selected.Color())
+	}
+	title := t.GetTitle()
+	tview.Print(sc, title, x+1, y, main-2, tview.AlignLeft, p.Text.Color())
+	used := tview.TaggedStringWidth(title) + 3
+	var summary string
+	if t.toast {
+		summary = "FAULTS ONLY"
+	} else if e.hasChecks {
+		summary = fmt.Sprintf("%d flagged", len(e.faults))
+	}
+	if marked := t.marks.Len(); marked > 0 {
+		summary = strings.TrimSpace(fmt.Sprintf("%d marked   %s", marked, summary))
+	}
+	if summary != "" && main-used >= len(summary)+2 {
+		color := p.Muted
+		if len(e.faults) > 0 || t.toast {
+			color = p.Warning
+		}
+		tview.Print(sc, "[::b]"+summary, x+used, y, main-used-2, tview.AlignRight, color.Color())
+		room := main - used - len(summary) - 5
+		if e.hasChecks && !t.toast && count > 1 && room >= 8 {
+			width := min(26, room, count)
+			t.drawFaultMap(sc, x+main-len(summary)-4-width, y, width, count, selected)
+		}
+	}
+	if count == 0 && rows >= 4 {
+		message, tip := "No resources in this view", ": command    F2 destination"
+		switch {
+		case t.renderedFilter == nil:
+			message, tip = "Waiting for the first observation…", ""
+		case t.toast:
+			message, tip = "No faults in this view", "Ctrl-Z  Show all rows"
+		case t.CommittedFilter() != "":
+			message, tip = "No matches", "/  Edit filter    Esc  Clear filter"
+		}
+		tview.Print(sc, "[::b]"+message, left, top+rows/2, main-4, tview.AlignCenter, p.Text.Color())
+		tview.Print(sc, tip, left, top+rows/2+1, main-4, tview.AlignCenter, p.Muted.Color())
+	}
+	footer := y + h - 1 - e.below
+	position := fmt.Sprintf("%d / %d", min(max(0, selected), count), count)
+	if t.wide {
+		position += "  WIDE"
+	}
+	tview.Print(sc, position, left, footer, main-4, tview.AlignRight, p.Muted.Color())
+	room := main - 6 - len(position)
+	hint := "F4 Inspector"
+	if e.side+e.below > 0 {
+		hint = "F4 Hide inspector"
+	}
+	if e.hasChecks && room >= len(hint)+16 {
+		hint += "   F3 Next fault"
+		if room >= len(hint)+15 {
+			hint += "   F5 Previous"
+		}
+		if room >= len(hint)+20 {
+			hint += "   Ctrl-Z Faults"
+		}
+	}
+	tview.Print(sc, hint, left, footer, room, tview.AlignLeft, p.Focus.Color())
+	if e.side > 0 {
+		t.drawInspector(sc, x+main, y, e.side, h)
+	} else if e.below > 0 {
+		t.drawInspector(sc, x, footer+1, w, e.below)
+	}
+}
+
+// drawFaultMap projects the sorted result onto a small strip. One flagged
+// row is enough to light a bin, even when there are thousands of matches.
+// Each bin is a binary search, so a redraw never walks the full table.
+func (t *Table) drawFaultMap(sc tcell.Screen, x, y, width, count, selected int) {
+	p := t.styles.Semantic()
+	rows := t.explorer.faults
+	for col := range width {
+		first, last := col*count/width+1, (col+1)*count/width
+		idx := sort.SearchInts(rows, first)
+		flagged := idx < len(rows) && rows[idx] <= last
+		char, color := '─', p.Muted
+		if t.noIcon {
+			char = '-'
+		}
+		if flagged {
+			char, color = '┃', p.Warning
+			if t.noIcon {
+				char = '!'
+			}
+		}
+		style := tcell.StyleDefault.Foreground(color.Color()).Background(p.Canvas.Color())
+		if selected >= first && selected <= last {
+			style = style.Reverse(true).Bold(true)
+		}
+		sc.SetContent(x+col, y, char, nil, style)
+	}
+}
+
+func washLine(sc tcell.Screen, x, y, w int, bg tcell.Color) {
+	for end := x + w; x < end; {
+		r, c, style, size := sc.GetContent(x, y)
+		sc.SetContent(x, y, r, c, style.Background(bg))
+		x += max(1, size)
+	}
+}
+
+func explorerText(text string) string {
+	return strings.Join(strings.Fields(logstream.SafeText(text)), " ")
+}
+
+// Keep the generated suffix visible so replicas with a common prefix can
+// still be distinguished. Short fields and raw model values are unchanged.
+func fitResourceName(text string, width int) string {
+	if width < 12 || runewidth.StringWidth(text) <= width {
+		return Truncate(text, width)
+	}
+	tail := runewidth.TruncatePrefix(text, min(8, width/3), "")
+	return Truncate(text, width-runewidth.StringWidth(tail)) + tail
+}
+
+func (t *Table) drawInspector(sc tcell.Screen, x, y, w, h int) {
+	p := t.styles.Semantic()
+	bg := p.Panel.Color()
+	for row := range h {
+		washLine(sc, x, y+row, w, bg)
+	}
+	x, w = x+2, w-4
+	line := 0
+	write := func(at, dx, width int, color config.Color, bold bool, text string) {
+		if at >= h || dx >= w || width <= 0 {
+			return
+		}
+		text = tview.Escape(Truncate(text, width))
+		if bold {
+			text = "[::b]" + text
+		}
+		tview.Print(sc, text, x+dx, y+at, width, tview.AlignLeft, config.ReadableForeground(color.Color(), bg))
+	}
+	heading := func(label string) {
+		write(line, 0, w, p.Focus, true, label)
+		line++
+	}
+	heading("INSPECTOR")
+	id, ok := t.GetRowID(t.GetSelectedRowIndex())
+	if !ok || id == "" || t.renderedFilter == nil {
+		write(line+1, 0, w, p.Muted, false, "Select a row to see details")
+		return
+	}
+	event, ok := t.renderedFilter.FindRow(id)
+	if !ok {
+		return
+	}
+	header := t.renderedFilter.Header()
+	value := t.inspectorFields(header, event.Row.Fields)
+	identity := inspectorIdentity(id, value)
+	for _, part := range strings.Split(runewidth.Wrap(identity, w), "\n") {
+		if line >= min(5, h-3) {
+			write(line, 0, w, p.Text, true, fitResourceName(identity, w))
+			line++
+			break
+		}
+		write(line, 0, w, p.Text, true, part)
+		line++
+	}
+	if h >= 14 {
+		line++
+	}
+	line = t.drawInspectorValues(write, value, line, w, h)
+	if h < 14 {
+		return
+	}
+	line++
+	if check := value("VALID"); check != "" && line+2 < h {
+		write(line, 0, w, p.Warning, true, "FLAGGED")
+		line++
+		for _, part := range tview.WordWrap(tview.Escape(check), w) {
+			if line >= h-1 {
+				return
+			}
+			tview.Print(sc, part, x, y+line, w, tview.AlignLeft, config.ReadableForeground(p.Text.Color(), bg))
+			line++
+		}
+		line++
+	}
+	if line+2 >= h {
+		return
+	}
+	heading("INVESTIGATE")
+	write(line, 0, w, p.Text, false, t.investigationTip(value(explorerStatus)))
+	line++
+	for _, key := range []tcell.Key{KeyD, KeyL, KeyY} {
+		if action, ok := t.actions.Get(key); ok && action.Opts.Visible && !action.Opts.Dangerous {
+			write(line, 0, w, p.Text, false, fmt.Sprintf("%-4s%s", tcell.KeyNames[key], action.Description))
+			line++
+		}
+	}
+}
+
+func (t *Table) investigationTip(status string) string {
+	if t.gvr.R() == "pods" {
+		switch status {
+		case "CrashLoopBackOff", "Error":
+			return ":troubleshoot   Last termination"
+		case "OOMKilled":
+			return ":pressure   Memory limits"
+		case "Pending", "ContainerCreating":
+			return ":troubleshoot   Scheduling events"
+		case "ImagePullBackOff", "ErrImagePull":
+			return ":troubleshoot   Image pull events"
+		}
+	}
+	return ":troubleshoot   Snapshot"
+}
+
+func (t *Table) inspectorFields(header model1.Header, fields model1.Fields) func(string) string {
+	// Only include known display fields. Do not dump arbitrary columns, labels,
+	// annotations, raw objects, error bodies or hidden values in this pane.
+	return func(field string) string {
+		i, found := header.IndexOf(field, true)
+		if !found || i >= len(fields) || header[i].Hide || (header[i].MX && !t.hasMetrics) {
+			return ""
+		}
+		return explorerText(fields[i])
+	}
+}
+
+func inspectorIdentity(id string, value func(string) string) string {
+	identity := explorerText(id)
+	if name := value("NAME"); name != "" {
+		identity = name
+		if ns := value("NAMESPACE"); ns != "" && ns != "-" {
+			identity = ns + "/" + name
+		}
+	}
+
+	return identity
+}
+
+type inspectorWriter func(row, x, width int, color config.Color, bold bool, text string)
+
+func (t *Table) drawInspectorValues(write inspectorWriter, value func(string) string, line, w, h int) int {
+	p := t.styles.Semantic()
+	fault := value("VALID") != ""
+	fields := []string{
+		explorerStatus, tableReadyColumn, tableRestartsColumn, "AGE", "STATE", "PHASE", "HEALTH",
+		"AVAILABLE", "DESIRED", "CURRENT", "UP-TO-DATE", "KIND", "TYPE", "CLUSTER-IP", "IP", "NODE",
+		"QOS", "CPU", "MEM", "SERVICE-ACCOUNT", "VERSION", "REVISION", "EXPIRES", "SOURCE",
+	}
+	for _, field := range fields {
+		v := value(field)
+		if v == "" {
+			continue
+		}
+		color := p.Text
+		if statusColumn(field) {
+			c := t.statusColor(field, v, tcell.ColorDefault)
+			if c.Hex() >= 0 {
+				color = config.Color(fmt.Sprintf("#%06x", c.Hex()))
+			}
+		}
+		if field == explorerStatus && fault && v == "Running" {
+			color = p.Warning
+		}
+		label := strings.ToLower(field)
+		if field == "SERVICE-ACCOUNT" {
+			label = "account"
+		}
+		labelWidth := min(13, w-22)
+		write(line, 0, labelWidth-1, p.Muted, false, label)
+		write(line, labelWidth, w-labelWidth, color, field == explorerStatus, v)
+		line++
+		if line >= h-1 {
+			break
+		}
+	}
+
+	return line
+}

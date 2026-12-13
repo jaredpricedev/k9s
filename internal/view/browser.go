@@ -104,6 +104,10 @@ func (b *Browser) Init(ctx context.Context) error {
 	b.SetNoIcon(b.app.Config.K9s.UI.NoIcons)
 	b.SetFullGVR(b.app.Config.K9s.UI.UseFullGVRTitle)
 
+	if !dao.IsK9sMeta(b.meta) {
+		b.EnableExplorer()
+		b.bindExplorer(b.Actions())
+	}
 	b.bindKeys(b.Actions())
 	for _, f := range b.bindKeysFn {
 		f(b.Actions())
@@ -150,6 +154,25 @@ func (b *Browser) suggestFilter() model.SuggestionFunc {
 		}
 		return
 	}
+}
+
+func (b *Browser) bindExplorer(actions *ui.KeyActions) {
+	for key, label := range map[tcell.Key]string{tcell.KeyF3: "Next fault", tcell.KeyF5: "Previous fault"} {
+		action := ui.NewKeyAction(label, func(*tcell.EventKey) *tcell.EventKey {
+			if reason := b.FaultAvailability(); reason != "" {
+				b.App().Flash().Info(reason)
+			} else {
+				b.JumpFault(key == tcell.KeyF5)
+			}
+			return nil
+		}, false)
+		action.Availability = b.FaultAvailability
+		actions.Add(key, action)
+	}
+	actions.Add(tcell.KeyF4, ui.NewKeyAction("Toggle inspector", func(*tcell.EventKey) *tcell.EventKey {
+		b.ToggleInspector()
+		return nil
+	}, false))
 }
 
 func (b *Browser) bindKeys(aa *ui.KeyActions) {

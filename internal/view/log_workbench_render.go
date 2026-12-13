@@ -15,6 +15,11 @@ import (
 	"github.com/derailed/tcell/v2"
 )
 
+const (
+	logStateFrozen  = "FROZEN"
+	logStateHistory = "HISTORY"
+)
+
 //nolint:gocyclo,funlen // Rendering deliberately assembles all mutually exclusive workbench modes in one draw pass.
 func (w *logWorkbench) render() {
 	w.consumeRecordingStart()
@@ -108,10 +113,10 @@ func (w *logWorkbench) render() {
 	}
 	viewState := "LIVE"
 	if !w.follow {
-		viewState = "FROZEN"
+		viewState = logStateFrozen
 	}
 	if historyScope {
-		viewState = "HISTORY"
+		viewState = logStateHistory
 	}
 	privacy := "Redacted"
 	if !w.redact {
@@ -173,6 +178,12 @@ func (w *logWorkbench) render() {
 		rec += " conservative"
 	}
 	third := "Enter detail · s freeze · S status"
+	if !w.follow {
+		third = "Enter detail · s resume · S status"
+	}
+	if w.entryMode() {
+		third += " · F3/F5 warn+"
+	}
 	if w.ioRunning {
 		third = "Disk running · Esc cancel · S status"
 	}
@@ -202,6 +213,26 @@ func (w *logWorkbench) paintStreamStatus() {
 	text := w.statusFull
 	if width >= 40 && width < 110 {
 		text = w.statusCompact
+	}
+	// Make collection mode and unredacted output legible at a glance.
+	p := w.semanticPalette()
+	state, rest, ok := strings.Cut(text, " ")
+	if ok {
+		color := p.Healthy
+		if state == logStateFrozen {
+			color = p.Warning
+		}
+		if state == logStateHistory {
+			color = p.Category
+		}
+		text = "[" + ui.ReadableTag(color, p.Panel) + "::b]" + state + "[-::-] " + rest
+		if !w.redact {
+			label := "Raw display"
+			if width >= 40 && width < 110 {
+				label = "RAW"
+			}
+			text = strings.Replace(text, label, "["+ui.ReadableTag(p.Failure, p.Panel)+"::b]"+label+"[-::-]", 1)
+		}
 	}
 	w.status.SetText(text)
 }

@@ -16,6 +16,6 @@ func TestAppNew(t *testing.T) {
 	a := view.NewApp(mock.NewMockConfig(t))
 	_ = a.Init("blee", 10)
 
-	assert.Equal(t, 16, a.GetActions().Len())
+	assert.Equal(t, 17, a.GetActions().Len())
 	assertAppDestinationAndRegistry(t, a)
 }

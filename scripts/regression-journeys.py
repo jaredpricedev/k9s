@@ -554,7 +554,7 @@ def performance_journey(binary, output):
                     # an emitted resource row before recording the sample.
                     def painted(screen, name=name):
                         return "</" + name + ">" in screen and "1/10000" in screen and any(
-                            "│" in line and name in line and "</" not in line for line in screen.splitlines())
+                            line.lstrip().startswith("> " + name + " ") for line in screen.splitlines())
                     samples.append(key_to_paint(terminal, "/" + name + "\r", painted, timeout=15))
                 capture(terminal, output, "pods-10000-filtered")
                 p95 = sorted(samples)[18]

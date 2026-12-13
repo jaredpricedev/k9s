@@ -280,6 +280,10 @@ func actionCatalogHints(owner actionOwner, app *App) model.MenuHints {
 }
 
 func (a *App) actionsCmd(event *tcell.EventKey) *tcell.EventKey {
+	return a.openPalette(event, false)
+}
+
+func (a *App) openPalette(event *tcell.EventKey, resources bool) *tcell.EventKey {
 	if event != nil && a.Prompt().InCmdMode() {
 		return event
 	}
@@ -291,8 +295,13 @@ func (a *App) actionsCmd(event *tcell.EventKey) *tcell.EventKey {
 		a.Flash().Err(fmt.Errorf("Actions are unavailable in this view"))
 		return nil
 	}
-	p := &actionPalette{Picker: NewPicker(), owner: owner, app: a, target: actionTarget(owner, a.Config.ActiveContextName())}
-	p.path = p.target.Path()
+	p := &actionPalette{Picker: NewPicker(), owner: owner, app: a, resources: resources, tabs: paletteTabs}
+	if resources {
+		p.tabs = resourceTabs
+	} else {
+		p.target = actionTarget(owner, a.Config.ActiveContextName())
+		p.path = p.target.Path()
+	}
 	ctx := context.WithValue(context.Background(), internal.KeyApp, a)
 	if err := p.Init(ctx); err != nil {
 		a.Flash().Err(err)
