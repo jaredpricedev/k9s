@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/derailed/k9s/internal/client"
 	"github.com/derailed/k9s/internal/model1"
 	"github.com/derailed/k9s/internal/render"
 )
@@ -177,7 +178,7 @@ func (t *Table) observePods() {
 	byNode := make(map[string]*podLane)
 	b.nodes = nil
 	b.stats = podTotals{}
-	next := make(map[string]podState)
+	next := make(map[string]podState, data.RowCount())
 	now := time.Now().Format("15:04:05")
 	fault := 0
 	data.RowsRange(func(i int, event model1.RowEvent) bool {
@@ -239,7 +240,7 @@ func podTransition(before, after podState, seen bool) string {
 }
 
 func (b *podBoard) record(at, id, msg string, flagged bool) {
-	if b.scope.namespace != "" {
+	if !client.IsAllNamespaces(b.scope.namespace) {
 		id = strings.TrimPrefix(id, b.scope.namespace+"/")
 	}
 	if len(b.changes) == 5 {

@@ -148,6 +148,7 @@ assembled separately for distributions and are not source inventory entries.
 - `docs/evidence-bundles.md`
 - `docs/examples/logging-demo-actions.sh`
 - `docs/examples/logging-demo.yaml`
+- `docs/examples/storefront.py`
 - `docs/explorer.md`
 - `docs/filter-performance-2026-10-04.md`
 - `docs/first-run.md`

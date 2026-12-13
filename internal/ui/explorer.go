@@ -364,7 +364,7 @@ func (t *Table) drawInspector(sc tcell.Screen, x, y, w, h int) {
 	header := t.renderedFilter.Header()
 	value := t.inspectorFields(header, event.Row.Fields)
 	identity := inspectorIdentity(id, value)
-	for _, part := range strings.Split(runewidth.Wrap(identity, w), "\n") {
+	for _, part := range inspectorLines(identity, w) {
 		if line >= min(5, h-3) {
 			write(line, 0, w, p.Text, true, fitResourceName(identity, w))
 			line++
@@ -397,7 +397,7 @@ func (t *Table) drawInspector(sc tcell.Screen, x, y, w, h int) {
 		return
 	}
 	heading("INVESTIGATE")
-	write(line, 0, w, p.Text, false, t.investigationTip(value(explorerStatus)))
+	write(line, 0, w, p.Text, false, t.investigationTip(value(explorerStatus), value("VALID") != ""))
 	line++
 	for _, key := range []tcell.Key{KeyD, KeyL, KeyY} {
 		if action, ok := t.actions.Get(key); ok && action.Opts.Visible && !action.Opts.Dangerous {
@@ -408,9 +408,13 @@ func (t *Table) drawInspector(sc tcell.Screen, x, y, w, h int) {
 	t.drawPodChanges(write, line+1, w, h)
 }
 
-func (t *Table) investigationTip(status string) string {
+func (t *Table) investigationTip(status string, flagged bool) string {
 	if t.gvr.R() == "pods" {
 		switch status {
+		case "Running":
+			if flagged {
+				return "Check readiness probes and gates"
+			}
 		case "CrashLoopBackOff", "Error":
 			return ":troubleshoot   Last termination"
 		case "OOMKilled":
@@ -434,6 +438,15 @@ func (t *Table) inspectorFields(header model1.Header, fields model1.Fields) func
 		}
 		return explorerText(fields[i])
 	}
+}
+
+// Wrap at the namespace boundary first. Keep the generated suffix with
+// the Pod name instead of leaving the last one or two characters alone.
+func inspectorLines(identity string, width int) []string {
+	if ns, name, ok := strings.Cut(identity, "/"); ok && runewidth.StringWidth(identity) > width {
+		return strings.Split(runewidth.Wrap(ns+"/", width)+"\n"+runewidth.Wrap(name, width), "\n")
+	}
+	return strings.Split(runewidth.Wrap(identity, width), "\n")
 }
 
 func inspectorIdentity(id string, value func(string) string) string {

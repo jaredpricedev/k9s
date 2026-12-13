@@ -4,6 +4,7 @@
 package ui_test
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 
@@ -286,4 +287,43 @@ func checkPlacementClicks(t *testing.T, table *ui.Table, view string) {
 		click(strings.Index(line, "!"))
 	}
 	require.Equal(t, "payments/checkout", table.GetSelectedItem())
+}
+
+func TestPodBoardDensePlacementKeepsIsolatedFault(t *testing.T) {
+	table, m := podLayoutFixture(t, false, config.NewStyles())
+	table.EnableExplorer()
+	header := model1.Header{{Name: "NAMESPACE"}, {Name: "NAME"}, {Name: "READY"}, {Name: "STATUS"}, {Name: "NODE"}, {Name: "VALID", Attrs: model1.Attrs{Wide: true}}}
+	var rows []model1.RowEvent
+	for i := range 500 {
+		name := fmt.Sprintf("recommendations-75475ff7bd-%05d", i)
+		ready, check := "1/1", ""
+		if i == 357 {
+			ready, check = "0/1", "probe failed"
+		}
+		rows = append(rows, model1.RowEvent{Row: model1.Row{ID: "payments/" + name, Fields: model1.Fields{"payments", name, ready, "Running", "node-a", check}}})
+	}
+	m.data = model1.NewTableDataFull(table.GVR(), m.GetNamespace(), header, model1.NewRowEventsWithEvts(rows...))
+	table.Refresh()
+	table.TogglePodBoard()
+	screen := tcell.NewSimulationScreen("UTF-8")
+	require.NoError(t, screen.Init())
+	t.Cleanup(screen.Fini)
+	screen.SetSize(120, 32)
+	table.SetRect(0, 0, 120, 32)
+	table.Draw(screen)
+	view := layoutScreenText(screen, 120, 32)
+	require.Contains(t, view, "499/500 ready")
+	for y, line := range strings.Split(view, "\n") {
+		if !strings.Contains(line, "> node-a") {
+			continue
+		}
+		x := strings.Index(line, "!")
+		require.Positive(t, x)
+		table.MouseHandler()(tview.MouseLeftClick, tcell.NewEventMouse(x, y, tcell.Button1, tcell.ModNone), func(tview.Primitive) {})
+	}
+	require.Equal(t, "payments/recommendations-75475ff7bd-00357", table.GetSelectedItem())
+	table.Draw(screen)
+	view = layoutScreenText(screen, 120, 32)
+	require.Contains(t, view, "recommendations-75475ff7bd-00357")
+	require.Contains(t, view, "Check readiness probes and gates")
 }
