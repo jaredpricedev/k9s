@@ -29,6 +29,7 @@ payment-scheduler-29516938-bfwvg product-catalog-767b7c56ff-fjpzz
 recommendation-api-86ff6595cb-cz67b search-indexer-58fd454dc7-z8t9g session-store-0
 """.split()
 F1, F3, F4, F5 = "\x1bOP", "\x1bOR", "\x1bOS", "\x1b[15~"
+F6, F7 = "\x1b[17~", "\x1b[18~"
 
 
 def workloads(api):
@@ -77,6 +78,16 @@ def journey(binary, output, api, width, height):
             expect("", "INSPECTOR", NAMES[6], "CrashLoopBackOff", capture="explorer")
             expect(F3, NAMES[10], "11 / 22")
             expect(F5, NAMES[6], "7 / 22")
+            if width == 80:
+                expect(F4, "F4 Inspector")
+            expect(F6, "POD BOARD", "18/22 ready", "F7 Next node", capture="board")
+            if width > 80:
+                expect("", "PLACEMENT", "> worker-03", "RECENT CHANGES")
+            expect(F7, "4 / 22")
+            expect(F3, "7 / 22")
+            expect(F6, "F6 Pod board", "7 / 22")
+            if width == 80:
+                expect(F4, "INSPECTOR")
             expect("\x0flogs", "/ logs", "Logs Previous", "Ctrl-P Pin", capture="actions")
             expect("\x10\x15\t", "1 result", ">* Inspect", "Logs")
             expect("\x1b", "F1 Resources")

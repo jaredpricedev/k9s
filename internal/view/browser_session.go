@@ -52,6 +52,7 @@ func (b *Browser) rebindSession(selected SelectedResourceTarget) {
 	fresh.SetViewSetting(context.Background(), b.GetViewSetting())
 	b.SetModel(fresh)
 	b.SetContext(context.Background())
+	b.ResetPodBoard()
 	b.ClearMarks()
 	b.ClearSelection()
 	b.accessor, _ = dao.AccessorFor(b.app.factory, b.GVR())

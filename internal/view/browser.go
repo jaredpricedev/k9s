@@ -169,6 +169,22 @@ func (b *Browser) suggestFilter() model.SuggestionFunc {
 }
 
 func (b *Browser) bindExplorer(actions *ui.KeyActions) {
+	if b.GVR().String() == client.PodGVR.String() {
+		actions.Add(tcell.KeyF6, ui.NewKeyAction("Pod board", func(*tcell.EventKey) *tcell.EventKey {
+			b.TogglePodBoard()
+			return nil
+		}, false))
+		next := ui.NewKeyAction("Next node", func(*tcell.EventKey) *tcell.EventKey {
+			if reason := b.NextNodeAvailability(); reason != "" {
+				b.App().Flash().Info(reason)
+			} else {
+				b.NextPodNode()
+			}
+			return nil
+		}, false)
+		next.Availability = b.NextNodeAvailability
+		actions.Add(tcell.KeyF7, next)
+	}
 	// Retry must also work when the initial watch never returned any rows.
 	actions.Add(tcell.KeyCtrlR, ui.NewKeyAction("Refresh", b.refreshCmd, false))
 	for key, label := range map[tcell.Key]string{tcell.KeyF3: "Next fault", tcell.KeyF5: "Previous fault"} {

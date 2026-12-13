@@ -410,6 +410,8 @@ assembled separately for distributions and are not source inventory entries.
 - `internal/ui/padding_test.go`
 - `internal/ui/pages.go`
 - `internal/ui/performance_test.go`
+- `internal/ui/pod_board.go`
+- `internal/ui/pod_board_render.go`
 - `internal/ui/presentation_capture_test.go`
 - `internal/ui/prompt.go`
 - `internal/ui/prompt_test.go`
@@ -435,6 +437,7 @@ assembled separately for distributions and are not source inventory entries.
 - `internal/view/app_test.go`
 - `internal/view/browser.go`
 - `internal/view/browser_filter_queue_test.go`
+- `internal/view/browser_session.go`
 - `internal/view/capability_diagnostics.go`
 - `internal/view/capability_diagnostics_test.go`
 - `internal/view/cert_manager.go`

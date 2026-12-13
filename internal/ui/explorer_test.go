@@ -12,6 +12,7 @@ import (
 	"github.com/derailed/k9s/internal/render"
 	"github.com/derailed/k9s/internal/ui"
 	"github.com/derailed/tcell/v2"
+	"github.com/derailed/tview"
 	"github.com/stretchr/testify/require"
 )
 
@@ -175,4 +176,114 @@ func TestExplorerFailureAndSplitPaneGuidance(t *testing.T) {
 	table.SetLoadFailed(false)
 	table.Draw(screen)
 	require.Contains(t, layoutScreenText(screen, 40, 12), "No matches")
+}
+
+func TestPodBoardFollowsProjectionAndRecovery(t *testing.T) {
+	table, m := podLayoutFixture(t, false, config.NewStyles())
+	table.EnableExplorer()
+	header := model1.Header{{Name: "NAME"}, {Name: "STATUS"}, {Name: "READY"}, {Name: "RESTARTS"}, {Name: "NODE"},
+		{Name: "CPU", Attrs: model1.Attrs{MX: true}}, {Name: "MEM", Attrs: model1.Attrs{MX: true}}, {Name: "VALID", Attrs: model1.Attrs{Wide: true}}}
+	setRows := func(recovering bool) {
+		t.Helper()
+		rows := []model1.Fields{
+			{"account", "Running", "1/1", "0", "node-a", "5", "40", ""},
+			{"billing", "Running", "1/1", "0", "node-b", "0", "10", ""},
+			{"checkout", render.PhaseCrashLoop, "0/1", "2", "node-b", "n/a", "n/a", "failed"},
+			{"worker", "Pending", "0/1", "0", render.NAValue, "n/a", "n/a", "unscheduled"},
+		}
+		if recovering {
+			rows[2] = model1.Fields{"checkout", "Running", "1/1", "3", "node-b", "2", "10", ""}
+		}
+		var events []model1.RowEvent
+		for _, fields := range rows {
+			events = append(events, model1.RowEvent{Row: model1.Row{ID: "payments/" + fields[0], Fields: fields}})
+		}
+		m.data = model1.NewTableDataFull(table.GVR(), m.GetNamespace(), header, model1.NewRowEventsWithEvts(events...))
+		table.Refresh()
+	}
+	setRows(false)
+	table.ToggleMark()
+	require.Contains(t, table.NextNodeAvailability(), "F6")
+	table.TogglePodBoard()
+	require.Empty(t, table.NextNodeAvailability())
+	screen := tcell.NewSimulationScreen("UTF-8")
+	require.NoError(t, screen.Init())
+	t.Cleanup(screen.Fini)
+	draw := func(w, h int) string {
+		screen.SetSize(w, h)
+		screen.Clear()
+		table.SetRect(0, 0, w, h)
+		table.Draw(screen)
+		return layoutScreenText(screen, w, h)
+	}
+	table.Select(1, 0)
+	table.NextPodNode()
+	require.Equal(t, "payments/checkout", table.GetSelectedItem())
+	view := draw(144, 36)
+	for _, part := range []string{"POD BOARD", "2/4 ready", "2 restarts", "5m CPU", "50Mi memory", "2/4 sampled", "> node-b", "Unassigned", "Watching current results"} {
+		require.Contains(t, view, part)
+	}
+	table.NextPodNode()
+	require.Equal(t, "payments/worker", table.GetSelectedItem())
+	table.NextPodNode()
+	require.Equal(t, "payments/account", table.GetSelectedItem())
+	require.True(t, table.IsMarked("payments/account"))
+	checkPlacementClicks(t, table, view)
+	setRows(true)
+	view = draw(144, 36)
+	require.Contains(t, view, "3/4 ready")
+	require.Contains(t, view, "CrashLoopBackOff -> Running")
+	require.Contains(t, view, "7m CPU")
+	require.NotContains(t, draw(56, 12), "PLACEMENT")
+	require.Equal(t, "payments/checkout", table.GetSelectedItem())
+	require.Contains(t, draw(80, 21), "3/4 ready")
+	table.CmdBuff().SetText("checkout", "", true)
+	table.Filter("checkout")
+	view = draw(144, 36)
+	require.Contains(t, view, "1/1 ready")
+	require.Contains(t, view, "Watching current results")
+	require.NotContains(t, view, "Left results")
+	require.Contains(t, table.NextNodeAvailability(), "Only one")
+	table.TogglePodBoard()
+	require.NotContains(t, draw(144, 36), "POD BOARD")
+}
+
+func TestPodBoardMissingColumns(t *testing.T) {
+	table := newExplorerFixture(t)
+	table.TogglePodBoard()
+	screen := tcell.NewSimulationScreen("UTF-8")
+	require.NoError(t, screen.Init())
+	t.Cleanup(screen.Fini)
+	screen.SetSize(120, 27)
+	table.SetRect(0, 0, 120, 27)
+	table.Draw(screen)
+	view := layoutScreenText(screen, 120, 27)
+	require.Contains(t, view, "n/a CPU")
+	require.Contains(t, view, "n/a memory")
+	require.NotContains(t, view, "hidden-node")
+	require.NotContains(t, view, "Unassigned")
+	require.NotEmpty(t, table.NextNodeAvailability())
+	table.ToggleToast()
+	screen.Clear()
+	table.Draw(screen)
+	require.Contains(t, layoutScreenText(screen, 120, 27), "0/2 ready")
+}
+
+func checkPlacementClicks(t *testing.T, table *ui.Table, view string) {
+	t.Helper()
+	for y, line := range strings.Split(view, "\n") {
+		if !strings.Contains(line, "> node-b") {
+			continue
+		}
+		click := func(x int) {
+			event := tcell.NewEventMouse(x, y, tcell.Button1, tcell.ModNone)
+			table.MouseHandler()(tview.MouseLeftClick, event, func(tview.Primitive) {})
+		}
+		click(strings.Index(line, "node-b"))
+		require.Equal(t, "payments/checkout", table.GetSelectedItem())
+		click(strings.Index(line, "."))
+		require.Equal(t, "payments/billing", table.GetSelectedItem())
+		click(strings.Index(line, "!"))
+	}
+	require.Equal(t, "payments/checkout", table.GetSelectedItem())
 }

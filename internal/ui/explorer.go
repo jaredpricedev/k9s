@@ -6,8 +6,10 @@ package ui
 import (
 	"fmt"
 	"sort"
+	"strconv"
 	"strings"
 
+	"github.com/derailed/k9s/internal/client"
 	"github.com/derailed/k9s/internal/config"
 	"github.com/derailed/k9s/internal/logstream"
 	"github.com/derailed/k9s/internal/model1"
@@ -21,6 +23,7 @@ const explorerStatus = "STATUS"
 // The explorer is opt-in for resource browsers. Help, custom pickers and
 // embedded tables keep their own presentation and selection semantics.
 type explorer struct {
+	board                    *podBoard
 	enabled, automatic, open bool
 	hasChecks, loadFailed    bool
 	faults                   []int // one-based indexes in the sorted, rendered projection
@@ -29,8 +32,35 @@ type explorer struct {
 
 func (t *Table) EnableExplorer() {
 	t.explorer = explorer{enabled: true, automatic: true}
+	if t.GetMouseCapture() == nil {
+		t.SetMouseCapture(t.explorerMouse)
+	}
 	t.SetBorder(false)
 }
+
+// The inspector and summary occupy table padding. Suppress tview's fallback
+// selection of phantom rows there. A placement click only moves the cursor.
+func (t *Table) explorerMouse(action tview.MouseAction, event *tcell.EventMouse) (tview.MouseAction, *tcell.EventMouse) {
+	x, y := event.Position()
+	if action != tview.MouseLeftClick || !t.InRect(x, y) {
+		return action, event
+	}
+	left, top, w, h := t.GetInnerRect()
+	if x >= left && x < left+w && y > top && y < top+h {
+		return action, event
+	}
+	if b := t.explorer.board; b != nil && b.height > 4 {
+		for _, hit := range b.hits {
+			if y == hit.y && x >= hit.left && x <= hit.right {
+				t.Select(hit.row, 0)
+				break
+			}
+		}
+	}
+	return action, nil
+}
+
+type podHit struct{ left, right, y, row int }
 
 func (t *Table) SetLoadFailed(failed bool) {
 	t.explorer.loadFailed = failed
@@ -59,7 +89,11 @@ func (t *Table) prepareExplorer() {
 	} else if e.open && h >= 12 && w >= 42 {
 		e.below = min(9, h/2)
 	}
-	t.SetBorderPadding(min(2, h/5), min(1, h/5)+e.below, 2, 2+e.side)
+	extra := 0
+	if e.board != nil {
+		extra = e.board.size(w-e.side-3, h-e.below)
+	}
+	t.SetBorderPadding(min(2, h/5)+extra, min(1, h/5)+e.below, 2, 2+e.side)
 	// Reset tview's cached inner rect before column fitting and hit testing.
 	t.SetRect(x, y, w, h)
 }
@@ -135,6 +169,7 @@ func (t *Table) drawExplorer(sc tcell.Screen) {
 		washLine(sc, x, top+selected-offset, main, p.Selected.Color())
 	}
 	t.drawExplorerTitle(sc, x, y, main, count, selected)
+	t.drawPodBoard(sc, x+1, y+2, main-2, selected)
 	if count == 0 && rows >= 4 {
 		message, tip := "No resources in this view", ": command    F2 destination"
 		switch {
@@ -157,22 +192,7 @@ func (t *Table) drawExplorer(sc tcell.Screen) {
 	}
 	tview.Print(sc, position, left, footer, main-4, tview.AlignRight, p.Muted.Color())
 	room := main - 6 - len(position)
-	hint := "F4 Inspector"
-	if t.InspectorAvailability() != "" {
-		hint = "F4 Needs space"
-	} else if e.side+e.below > 0 {
-		hint = "F4 Hide inspector"
-	}
-	if e.hasChecks && room >= len(hint)+16 {
-		hint += "   F3 Next fault"
-		if room >= len(hint)+15 {
-			hint += "   F5 Previous"
-		}
-		if room >= len(hint)+20 {
-			hint += "   Ctrl-Z Faults"
-		}
-	}
-	tview.Print(sc, hint, left, footer, room, tview.AlignLeft, p.Focus.Color())
+	tview.Print(sc, t.explorerHint(room), left, footer, room, tview.AlignLeft, p.Focus.Color())
 	if e.side > 0 {
 		t.drawInspector(sc, x+main, y, e.side, h)
 	} else if e.below > 0 {
@@ -180,9 +200,48 @@ func (t *Table) drawExplorer(sc tcell.Screen) {
 	}
 }
 
+func (t *Table) explorerHint(room int) string {
+	e := &t.explorer
+	hint := "F4 Inspector"
+	if t.InspectorAvailability() != "" {
+		hint = "F4 Needs space"
+	} else if e.side+e.below > 0 {
+		hint = "F4 Hide inspector"
+	}
+	extra := []string{}
+	if e.board != nil {
+		extra = append(extra, hint)
+		hint = "F6 Table"
+		if e.board.height == 0 && e.board.stats.total > 0 {
+			hint += "   Enlarge for board"
+		} else if len(e.board.nodes) > 1 {
+			hint += "   F7 Next node"
+		}
+	} else if t.isPodTable() {
+		extra = append(extra, "F6 Pod board")
+	}
+	if e.hasChecks {
+		extra = append([]string{"F3 Next fault"}, extra...)
+		extra = append(extra, "F5 Previous", "Ctrl-Z Faults")
+	}
+	for _, item := range extra {
+		if room >= len(hint)+len(item)+3 {
+			hint += "   " + item
+		}
+	}
+	return hint
+}
+
+func (t *Table) isPodTable() bool {
+	return t.gvr != nil && t.gvr.String() == client.PodGVR.String()
+}
+
 func (t *Table) drawExplorerTitle(sc tcell.Screen, x, y, main, count, selected int) {
 	e, p := &t.explorer, t.styles.Semantic()
 	title := t.GetTitle()
+	if e.board != nil {
+		title = fmt.Sprintf("[%s::b]POD BOARD[-::-]  ", p.Focus) + title
+	}
 	titleWidth := main - 2
 	var summary string
 	if e.loadFailed {
@@ -346,6 +405,7 @@ func (t *Table) drawInspector(sc tcell.Screen, x, y, w, h int) {
 			line++
 		}
 	}
+	t.drawPodChanges(write, line+1, w, h)
 }
 
 func (t *Table) investigationTip(status string) string {
@@ -395,8 +455,8 @@ func (t *Table) drawInspectorValues(write inspectorWriter, value func(string) st
 	fault := value("VALID") != ""
 	fields := []string{
 		explorerStatus, tableReadyColumn, tableRestartsColumn, "AGE", "STATE", "PHASE", "HEALTH",
-		"AVAILABLE", "DESIRED", "CURRENT", "UP-TO-DATE", "KIND", "TYPE", "CLUSTER-IP", "IP", "NODE",
-		"QOS", "CPU", "MEM", "SERVICE-ACCOUNT", "VERSION", "REVISION", "EXPIRES", "SOURCE",
+		"AVAILABLE", "DESIRED", "CURRENT", "UP-TO-DATE", "KIND", "TYPE", "CLUSTER-IP", "IP", tableNodeColumn,
+		"QOS", tableCPUColumn, tableMemColumn, "SERVICE-ACCOUNT", "VERSION", "REVISION", "EXPIRES", "SOURCE",
 	}
 	for _, field := range fields {
 		v := value(field)
@@ -413,6 +473,9 @@ func (t *Table) drawInspectorValues(write inspectorWriter, value func(string) st
 		if field == explorerStatus && fault && v == "Running" {
 			color = p.Warning
 		}
+		if t.isPodTable() {
+			v = podInspectorValue(field, v)
+		}
 		label := strings.ToLower(field)
 		if field == "SERVICE-ACCOUNT" {
 			label = "account"
@@ -427,4 +490,26 @@ func (t *Table) drawInspectorValues(write inspectorWriter, value func(string) st
 	}
 
 	return line
+}
+
+func podInspectorValue(field, v string) string {
+	switch field {
+	case tableCPUColumn, tableMemColumn:
+		if _, err := strconv.ParseUint(v, 10, 64); err == nil {
+			if field == tableCPUColumn {
+				return v + "m"
+			}
+			return v + "Mi"
+		}
+	case "QOS":
+		switch v {
+		case "GA":
+			return "Guaranteed"
+		case "BU":
+			return "Burstable"
+		case "BE":
+			return "BestEffort"
+		}
+	}
+	return v
 }

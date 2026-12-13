@@ -419,8 +419,12 @@ func (t *Table) Filter(text string) {
 		t.TouchFilterDraft()
 	}
 	cdata, data := t.filterModel(text)
-	if t.FilterError() == nil && !t.sameFilterRows(cdata) {
-		t.UpdateUI(t.doUpdate(cdata), data)
+	if t.FilterError() == nil {
+		if !t.sameFilterRows(cdata) {
+			t.UpdateUI(t.doUpdate(cdata), data)
+		} else if b := t.explorer.board; b != nil && b.scope.filter != t.CommittedFilter() {
+			t.observePods()
+		}
 	}
 	t.UpdateTitle()
 }
@@ -668,6 +672,7 @@ func (t *Table) UpdateUI(cdata, data *model1.TableData) {
 		t.SelectRow(0, 0, true)
 	}
 	t.renderedFilter = cdata
+	t.observePods()
 	t.UpdateTitle()
 }
 
@@ -748,7 +753,7 @@ func (t *Table) buildRow(r int, re, ore model1.RowEvent, h model1.Header, pads M
 		cell.SetTextColor(cellColor)
 		if width := t.columnWidths[h[c].Name]; width > 0 {
 			cell.SetMaxWidth(width).SetExpansion(0)
-			if h[c].Name == "NAME" || h[c].Name == "NAMESPACE" || h[c].Name == "NODE" {
+			if h[c].Name == "NAME" || h[c].Name == "NAMESPACE" || h[c].Name == tableNodeColumn {
 				// Draw reserves two cells for the selection/mark marker. Keep
 				// the elision visible rather than clipping it behind the marker.
 				if col == 0 && t.semanticSelection {

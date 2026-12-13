@@ -15,7 +15,10 @@ import (
 	"github.com/derailed/tview"
 )
 
-const tableReadyColumn, tableRestartsColumn = "READY", "RESTARTS"
+const (
+	tableReadyColumn, tableRestartsColumn           = "READY", "RESTARTS"
+	tableNodeColumn, tableCPUColumn, tableMemColumn = "NODE", "CPU", "MEM"
+)
 
 // tablePresentation resolves expensive RGB/contrast work once per skin change.
 // Ordinary refreshes and draws only look up the already resolved colors.
@@ -77,7 +80,10 @@ func (t *Table) fitColumns(data *model1.TableData, pads MaxyPad) {
 	available := make(map[string]int)
 	for i, h := range data.Header() {
 		if !t.shouldExcludeColumn(h) {
-			available[h.Name] = max(1, pads[i]+2)
+			available[h.Name] = max(1, pads[i])
+			if len(available) == 1 && t.semanticSelection {
+				available[h.Name] += 2
+			}
 		}
 	}
 	if available["NAME"] == 0 || available["STATUS"] == 0 {
@@ -104,23 +110,24 @@ func (t *Table) fitColumns(data *model1.TableData, pads MaxyPad) {
 	// Namespace remains visible when viewing all namespaces. Names and scopes
 	// elide before the state, with the full identity available in detail.
 	if available["NAMESPACE"] > 0 {
-		reserve("NAMESPACE", min(16, max(9, width/7)))
+		reserve("NAMESPACE", min(available["NAMESPACE"], 16, max(9, width/7)))
 	}
-	nameWidth := min(40, max(8, remaining-1))
+	nameWidth := min(40, available["NAME"], max(8, remaining-1))
 	reserve("NAME", nameWidth)
 	// At wider sizes shrink a very long name slightly to make room for useful
 	// measurements. Do not add a column unless the complete label/value fits.
-	for _, name := range []string{"CPU", "MEM", "AGE", "NODE", "PF", "IP", "%CPU/R", "%MEM/R", "%CPU/L", "%MEM/L", "VS"} {
+	for _, name := range []string{tableCPUColumn, tableMemColumn, "AGE", tableNodeColumn, "PF", "IP", "%CPU/R", "%MEM/R", "%CPU/L", "%MEM/L", "VS"} {
 		size := available[name]
 		if size == 0 {
 			continue
 		}
-		if name == "NODE" {
+		if name == tableNodeColumn {
 			size = min(size, 24)
 		}
 		// Leave enough space for the replica suffix. Never take space
 		// from the name unless the new column will actually fit.
-		if deficit := size + 1 - remaining; deficit > 0 && (width >= 96 || name == "AGE") && cols["NAME"]-deficit >= 24 {
+		primary := name == "AGE" || (width >= 96 && (name == tableCPUColumn || name == tableMemColumn || name == tableNodeColumn))
+		if deficit := size + 1 - remaining; deficit > 0 && primary && cols["NAME"]-deficit >= 24 {
 			cols["NAME"] -= deficit
 			remaining += deficit
 		}
@@ -191,6 +198,9 @@ func (t *Table) Draw(screen tcell.Screen) {
 	_, _, width, _ := t.GetInnerRect()
 	if t.styles != nil && width != t.layoutWidth && t.model != nil && t.model.Peek().HeaderCount() > 0 {
 		t.Refresh()
+		if t.explorer.board != nil {
+			t.prepareExplorer()
+		}
 		row, _ := t.GetOffset()
 		t.SetOffset(row, 0)
 	}
