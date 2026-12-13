@@ -32,32 +32,33 @@ type explorer struct {
 
 func (t *Table) EnableExplorer() {
 	t.explorer = explorer{enabled: true, automatic: true}
-	if t.GetMouseCapture() == nil {
-		t.SetMouseCapture(t.explorerMouse)
-	}
 	t.SetBorder(false)
 }
 
-// The inspector and summary occupy table padding. Suppress tview's fallback
-// selection of phantom rows there. A placement click only moves the cursor.
-func (t *Table) explorerMouse(action tview.MouseAction, event *tcell.EventMouse) (tview.MouseAction, *tcell.EventMouse) {
-	x, y := event.Position()
-	if action != tview.MouseLeftClick || !t.InRect(x, y) {
-		return action, event
-	}
-	left, top, w, h := t.GetInnerRect()
-	if x >= left && x < left+w && y > top && y < top+h {
-		return action, event
-	}
-	if b := t.explorer.board; b != nil && b.height > 4 {
-		for _, hit := range b.hits {
-			if y == hit.y && x >= hit.left && x <= hit.right {
-				t.Select(hit.row, 0)
-				break
+// MouseHandler handles clicks in the board before tview turns table padding
+// into a row number. Report them as consumed so the application redraws the
+// new selection immediately, even if no new watch event arrives.
+func (t *Table) MouseHandler() func(tview.MouseAction, *tcell.EventMouse, func(tview.Primitive)) (bool, tview.Primitive) {
+	fallback := t.SelectTable.MouseHandler()
+	return func(action tview.MouseAction, event *tcell.EventMouse, focus func(tview.Primitive)) (bool, tview.Primitive) {
+		x, y := event.Position()
+		if !t.explorer.enabled || action != tview.MouseLeftClick || !t.InRect(x, y) {
+			return fallback(action, event, focus)
+		}
+		left, top, w, h := t.GetInnerRect()
+		if x >= left && x < left+w && y > top && y < top+h {
+			return fallback(action, event, focus)
+		}
+		if b := t.explorer.board; b != nil && b.height > 4 {
+			for _, hit := range b.hits {
+				if y == hit.y && x >= hit.left && x <= hit.right {
+					t.Select(hit.row, 0)
+					break
+				}
 			}
 		}
+		return true, nil
 	}
-	return action, nil
 }
 
 type podHit struct{ left, right, y, row int }

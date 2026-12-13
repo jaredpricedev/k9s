@@ -278,7 +278,8 @@ func checkPlacementClicks(t *testing.T, table *ui.Table, view string) {
 		}
 		click := func(x int) {
 			event := tcell.NewEventMouse(x, y, tcell.Button1, tcell.ModNone)
-			table.MouseHandler()(tview.MouseLeftClick, event, func(tview.Primitive) {})
+			consumed, _ := table.MouseHandler()(tview.MouseLeftClick, event, func(tview.Primitive) {})
+			require.True(t, consumed, "click should trigger a redraw without waiting for a watch update")
 		}
 		click(strings.Index(line, "node-b"))
 		require.Equal(t, "payments/checkout", table.GetSelectedItem())
@@ -296,11 +297,12 @@ func TestPodBoardDensePlacementKeepsIsolatedFault(t *testing.T) {
 	var rows []model1.RowEvent
 	for i := range 500 {
 		name := fmt.Sprintf("recommendations-75475ff7bd-%05d", i)
-		ready, check := "1/1", ""
+		check := ""
 		if i == 357 {
-			ready, check = "0/1", "probe failed"
+			// Both containers can be ready while a separate readiness gate fails.
+			check = "readiness gate check failed"
 		}
-		rows = append(rows, model1.RowEvent{Row: model1.Row{ID: "payments/" + name, Fields: model1.Fields{"payments", name, ready, "Running", "node-a", check}}})
+		rows = append(rows, model1.RowEvent{Row: model1.Row{ID: "payments/" + name, Fields: model1.Fields{"payments", name, "2/2", "Running", "node-a", check}}})
 	}
 	m.data = model1.NewTableDataFull(table.GVR(), m.GetNamespace(), header, model1.NewRowEventsWithEvts(rows...))
 	table.Refresh()
