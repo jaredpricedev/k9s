@@ -405,6 +405,8 @@ assembled separately for distributions and are not source inventory entries.
 - `internal/ui/display_width.go`
 - `internal/ui/display_width_test.go`
 - `internal/ui/explorer.go`
+- `internal/ui/explorer_bench_test.go`
+- `internal/ui/explorer_name_test.go`
 - `internal/ui/explorer_test.go`
 - `internal/ui/flash.go`
 - `internal/ui/flash_test.go`
@@ -439,6 +441,8 @@ assembled separately for distributions and are not source inventory entries.
 - `internal/ui/table_layout_test.go`
 - `internal/ui/table_literal_test.go`
 - `internal/ui/table_test.go`
+- `internal/ui/table_window.go`
+- `internal/ui/table_window_test.go`
 - `internal/ui/tree.go`
 - `internal/ui/types.go`
 - `internal/view/action_catalog.go`

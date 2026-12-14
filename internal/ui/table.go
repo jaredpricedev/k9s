@@ -619,42 +619,43 @@ func (t *Table) UpdateUI(cdata, data *model1.TableData) {
 	selectedID, _ := t.GetRowID(t.GetSelectedRowIndex())
 	_, selectedCol := t.GetSelection()
 	selectedRow := -1
-	pads := make(MaxyPad, cdata.HeaderCount())
-	computeMaxColumns(pads, t.getSortCol().Name, cdata, t.getLiteralFields())
+	pads := t.measureColumns(cdata)
 	t.fitColumns(cdata, pads)
-	t.Clear()
+	columns := t.visibleColumns(cdata.Header())
+	t.startRows(cdata, data, columns, pads)
 	fg := t.styles.Table().Header.FgColor.Color()
 	bg := t.styles.Table().Header.BgColor.Color()
 
-	var col int
-	for _, h := range cdata.Header() {
-		if t.shouldExcludeColumn(h) {
-			continue
-		}
-		t.AddHeaderCell(col, h)
+	for col, index := range columns {
+		t.AddHeaderCell(col, cdata.Header()[index])
 		c := t.GetCell(0, col)
 		c.SetBackgroundColor(bg)
 		c.SetTextColor(fg)
 		if t.explorer.enabled && col == 0 {
 			c.SetText("  " + c.Text)
 		}
-		col++
 	}
-	cdata.Sort(t.getSortCol())
+	if t.window != nil {
+		t.window.sortRows(t.getSortCol())
+	} else {
+		cdata.Sort(t.getSortCol())
+	}
 	check, checked := cdata.Header().IndexOf("VALID", true)
 	t.explorer.hasChecks = t.explorer.enabled && checked
 	t.explorer.faults = t.explorer.faults[:0]
 
 	cdata.RowsRange(func(row int, re model1.RowEvent) bool {
-		ore, ok := data.FindRow(re.Row.ID)
-		if !ok {
-			slog.Error("Unable to find original row event", slogs.RowID, re.Row.ID)
-			return true
-		}
 		if t.explorer.hasChecks && check < len(re.Row.Fields) && re.Row.Fields[check] != "" {
 			t.explorer.faults = append(t.explorer.faults, row+1)
 		}
-		t.buildRow(row+1, re, ore, cdata.Header(), pads)
+		if t.window == nil {
+			ore, ok := data.FindRow(re.Row.ID)
+			if !ok {
+				slog.Error("Unable to find original row event", slogs.RowID, re.Row.ID)
+				return true
+			}
+			t.buildRow(row+1, re, ore, cdata.Header(), pads, columns)
+		}
 		if selectedID != "" && re.Row.ID == selectedID {
 			selectedRow = row + 1
 		}
@@ -676,7 +677,17 @@ func (t *Table) UpdateUI(cdata, data *model1.TableData) {
 	t.UpdateTitle()
 }
 
-func (t *Table) buildRow(r int, re, ore model1.RowEvent, h model1.Header, pads MaxyPad) {
+func (t *Table) visibleColumns(h model1.Header) []int {
+	columns := make([]int, 0, len(h))
+	for i, column := range h {
+		if !t.shouldExcludeColumn(column) {
+			columns = append(columns, i)
+		}
+	}
+	return columns
+}
+
+func (t *Table) buildRow(r int, re, ore model1.RowEvent, h model1.Header, pads MaxyPad, columns []int) {
 	literalFields := t.getLiteralFields()
 	color := model1.DefaultColorer
 	if t.colorerFn != nil {
@@ -684,22 +695,16 @@ func (t *Table) buildRow(r int, re, ore model1.RowEvent, h model1.Header, pads M
 	}
 
 	marked := t.IsMarked(re.Row.ID)
-	var col int
 	ns := t.GetModel().GetNamespace()
 	var fgColor tcell.Color
-	for c, field := range re.Row.Fields {
-		if c >= len(h) {
-			slog.Error("Field/header overflow detected. Check your mappings!",
-				slogs.GVR, t.GVR(),
-				slogs.Cell, c,
-				slogs.HeaderSize, len(h),
-			)
-			continue
+	if len(re.Row.Fields) > len(h) {
+		slog.Error("Field/header overflow detected. Check your mappings!", slogs.GVR, t.GVR(), slogs.HeaderSize, len(h))
+	}
+	for col, c := range columns {
+		if c >= len(re.Row.Fields) {
+			break
 		}
-		if t.shouldExcludeColumn(h[c]) {
-			continue
-		}
-
+		field := re.Row.Fields[c]
 		if col == 0 {
 			fgColor = color(ns, h, &re)
 			if marked {
@@ -766,7 +771,6 @@ func (t *Table) buildRow(r int, re, ore model1.RowEvent, h model1.Header, pads M
 			cell.SetReference(re.Row.ID)
 		}
 		t.SetCell(r, col, cell)
-		col++
 	}
 }
 
@@ -924,6 +928,12 @@ func (t *Table) CmdBuff() *model.FishBuff {
 // ShowDeleted marks row as deleted.
 func (t *Table) ShowDeleted() {
 	r, _ := t.GetSelection()
+	if t.window != nil && r > 0 {
+		if t.window.dim == nil {
+			t.window.dim = make(map[int]bool)
+		}
+		t.window.dim[r] = true
+	}
 	cols := t.GetColumnCount()
 	for x := range cols {
 		t.GetCell(r, x).SetAttributes(tcell.AttrDim)

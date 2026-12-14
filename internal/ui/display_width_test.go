@@ -37,7 +37,7 @@ func TestTableComputesColorOncePerRow(t *testing.T) {
 	row := model1.RowEvent{Row: model1.Row{ID: "row", Fields: model1.Fields{"a", "b", "c"}}}
 	calls := 0
 	table.SetColorerFn(func(_ string, _ model1.Header, _ *model1.RowEvent) tcell.Color { calls++; return tcell.ColorGreen })
-	table.buildRow(0, row, row, header, MaxyPad{2, 2, 2})
+	table.buildRow(0, row, row, header, MaxyPad{2, 2, 2}, table.visibleColumns(header))
 	assert.Equal(t, 1, calls)
 	for col := range 3 {
 		assert.Equal(t, tcell.ColorGreen, table.GetCell(0, col).Color)
@@ -50,7 +50,8 @@ func TestTableSkipsColorForRowsWithoutVisibleCells(t *testing.T) {
 		t.Fatal("colorer must not inspect an invisible row")
 		return tcell.ColorRed
 	})
-	table.buildRow(0, model1.RowEvent{}, model1.RowEvent{}, nil, nil)
+	table.buildRow(0, model1.RowEvent{}, model1.RowEvent{}, nil, nil, nil)
 	row := model1.RowEvent{Row: model1.Row{Fields: model1.Fields{"hidden"}}}
-	table.buildRow(0, row, row, model1.Header{{Name: "HIDDEN", Attrs: model1.Attrs{Hide: true}}}, MaxyPad{7})
+	header := model1.Header{{Name: "HIDDEN", Attrs: model1.Attrs{Hide: true}}}
+	table.buildRow(0, row, row, header, MaxyPad{7}, table.visibleColumns(header))
 }
