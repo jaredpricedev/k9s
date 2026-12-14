@@ -24,6 +24,7 @@ const explorerStatus = "STATUS"
 // embedded tables keep their own presentation and selection semantics.
 type explorer struct {
 	board                    *podBoard
+	glance                   func() (string, []string)
 	enabled, automatic, open bool
 	hasChecks, loadFailed    bool
 	faults                   []int // one-based indexes in the sorted, rendered projection
@@ -85,7 +86,9 @@ func (t *Table) prepareExplorer() {
 	x, y, w, h := t.GetRect()
 	e := &t.explorer
 	e.side, e.below = 0, 0
-	if (e.automatic && !t.wide || e.open) && w >= 120 && h >= 16 {
+	if e.glance != nil && w >= 42 && h >= 12 {
+		e.below = min(9, h/2)
+	} else if (e.automatic && !t.wide || e.open) && w >= 120 && h >= 16 {
 		e.side = min(46, w/3)
 	} else if e.open && h >= 12 && w >= 42 {
 		e.below = min(9, h/2)
@@ -170,6 +173,7 @@ func (t *Table) drawExplorer(sc tcell.Screen) {
 		washLine(sc, x, top+selected-offset, main, p.Selected.Color())
 	}
 	t.drawExplorerTitle(sc, x, y, main, count, selected)
+	t.drawDiscovery(sc, x, y, main, h)
 	t.drawPodBoard(sc, x+1, y+2, main-2, selected)
 	if count == 0 && rows >= 4 {
 		message, tip := "No resources in this view", ": command    F2 destination"
@@ -196,6 +200,8 @@ func (t *Table) drawExplorer(sc tcell.Screen) {
 	tview.Print(sc, t.explorerHint(room), left, footer, room, tview.AlignLeft, p.Focus.Color())
 	if e.side > 0 {
 		t.drawInspector(sc, x+main, y, e.side, h)
+	} else if e.below > 0 && e.glance != nil {
+		t.drawGlance(sc, x, footer+1, w, e.below)
 	} else if e.below > 0 {
 		t.drawInspector(sc, x, footer+1, w, e.below)
 	}
@@ -206,6 +212,8 @@ func (t *Table) explorerHint(room int) string {
 	hint := "F4 Inspector"
 	if t.InspectorAvailability() != "" {
 		hint = "F4 Needs space"
+	} else if e.glance != nil {
+		hint = "F4 Inspector"
 	} else if e.side+e.below > 0 {
 		hint = "F4 Hide inspector"
 	}

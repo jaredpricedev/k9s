@@ -29,6 +29,7 @@ payment-scheduler-29516938-bfwvg product-catalog-767b7c56ff-fjpzz
 recommendation-api-86ff6595cb-cz67b search-indexer-58fd454dc7-z8t9g session-store-0
 """.split()
 F1, F3, F4, F5 = "\x1bOP", "\x1bOR", "\x1bOS", "\x1b[15~"
+F9, F10, F11 = "\x1b[20~", "\x1b[21~", "\x1b[23~"
 F6, F7 = "\x1b[17~", "\x1b[18~"
 
 
@@ -72,6 +73,23 @@ def journey(binary, output, api, width, height):
         try:
             expect("", "4 flagged", "CrashLoopBackOff", "F1 Resources")
             expect(F3, "7 / 22")
+            expect("", "F9 Glance", "F10 Packs", "F11 Apps")
+            expect(F9, "RECENT EVENTS", "7 restarts", "OOMKilled", capture="glance")
+            expect(F3, "11 / 22", "ImagePullBackOff", "0 restarts")
+            expect(F5, "7 / 22", "7 restarts", "OOMKilled")
+            expect(F10 + "previous", "Previous crash logs", "Run CLI", capture="packs")
+            expect("\r", "Confirm external action", "--previous", "Cancel")
+            expect("\x1b", "F9 Close", "7 restarts")
+            expect(F9, "F9 Glance")
+            expect(F11, "Track your first application", "n Track app")
+            scopes = Path(directory) / "config" / "k9plus" / "workspaces.yaml"
+            scopes.write_text("version: 1\nscopes:\n"
+                              "- name: storefront\n  context: demo-dev\n  namespaces: [apps]\n  kinds: [pods]\n"
+                              "- name: other-app\n  context: elsewhere\n  namespaces: [apps]\n")
+            expect("r", "storefront", "22 objects", "Attention", "1/1 reads", capture="apps")
+            assert "other-app" not in "\n".join(terminal.screen.display)
+            expect("\x1b", "pods(apps)", "F9 Glance")
+            scopes.unlink()
             if width == 80:
                 assert "INSPECTOR" not in "\n".join(terminal.screen.display)
                 expect(F4, "INSPECTOR")

@@ -121,7 +121,7 @@ func prepareSessionRefresh(ctx context.Context, request connectionHealthRequest,
 	if err := ctx.Err(); err != nil {
 		return fail(err)
 	}
-	restCfg, err := cfg.RESTConfig()
+	restCfg, err := cfg.ResolvedDestination()
 	if err != nil {
 		return fail(err)
 	}

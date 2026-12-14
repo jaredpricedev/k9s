@@ -310,12 +310,16 @@ func (a *App) showPicker(event *tcell.EventKey, mode paletteMode) *tcell.EventKe
 		a.Flash().Err(fmt.Errorf("Actions are unavailable in this view"))
 		return nil
 	}
-	p := &actionPalette{Picker: NewPicker(), owner: owner, app: a, resources: mode == paletteResources, workflows: mode == paletteWorkflows, tabs: paletteTabs}
+	p := &actionPalette{Picker: NewPicker(), owner: owner, app: a, resources: mode == paletteResources,
+		workflows: mode == paletteWorkflows || mode == palettePacks, packs: mode == palettePacks, tabs: paletteTabs}
 	if p.resources {
 		p.tabs = resourceTabs
 	} else {
 		if p.workflows {
 			p.tabs = workflowTabs
+			if p.packs {
+				p.tabs = packTabs
+			}
 		}
 		p.target = actionTarget(owner, a.Config.ActiveContextName())
 		p.path = p.target.Path()

@@ -183,3 +183,20 @@ func TestNativeWriteResponsesReachOwnerOnceAndReadsStillRetry(t *testing.T) {
 		}
 	}
 }
+
+func TestDestinationPreservesOnlyConfiguredTransport(t *testing.T) {
+	cfg := NewConfig(genericclioptions.NewConfigFlags(false))
+	cfg.PrepareSessionREST(&rest.Config{Host: "https://original.invalid"})
+	destination, err := cfg.ResolvedDestination()
+	require.NoError(t, err)
+	require.Nil(t, destination.WrapTransport)
+	destination.Host = "https://other.invalid"
+	native, err := cfg.RESTConfig()
+	require.NoError(t, err)
+	require.Equal(t, "https://original.invalid", native.Host)
+	require.NotNil(t, native.WrapTransport)
+	cfg.PrepareSessionREST(&rest.Config{WrapTransport: func(tr http.RoundTripper) http.RoundTripper { return tr }})
+	custom, err := cfg.ResolvedDestination()
+	require.NoError(t, err)
+	require.NotNil(t, custom.WrapTransport)
+}

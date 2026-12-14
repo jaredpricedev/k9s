@@ -34,20 +34,20 @@ type paletteAction struct {
 }
 type actionPalette struct {
 	*Picker
-	owner                actionOwner
-	app                  *App
-	path, query          string
-	contextName          string
-	target               SelectedResourceTarget
-	resources, workflows bool
-	guideWidth           int
-	destination          uint64
-	tabs                 []string
-	catalog              []ui.ActionDescriptor
-	entries              []paletteAction
-	tab                  int
-	availableOnly        bool
-	originalCapture      func(*tcell.EventKey) *tcell.EventKey
+	owner                       actionOwner
+	app                         *App
+	path, query                 string
+	contextName                 string
+	target                      SelectedResourceTarget
+	resources, workflows, packs bool
+	guideWidth                  int
+	destination                 uint64
+	tabs                        []string
+	catalog                     []ui.ActionDescriptor
+	entries                     []paletteAction
+	tab                         int
+	availableOnly               bool
+	originalCapture             func(*tcell.EventKey) *tcell.EventKey
 }
 
 func (p *actionPalette) Init(ctx context.Context) error {
@@ -79,6 +79,9 @@ func (p *actionPalette) currentCatalog() []ui.ActionDescriptor {
 		return p.app.resourceCatalog()
 	}
 	if p.workflows {
+		if p.packs {
+			return p.packCatalog()
+		}
 		return p.workflowCatalog()
 	}
 	return actionCatalog(p.owner, p.app)
@@ -102,7 +105,7 @@ func (p *actionPalette) refresh() {
 		}
 		label := action.Category + " | " + action.Label + "  (" + action.Shortcut + ")"
 		if p.workflows {
-			label += " " + workflowGuide(action.ID)
+			label += " " + p.guideFor(action)
 		}
 		if action.UnavailableReason != "" {
 			label += " · " + action.UnavailableReason
@@ -136,11 +139,17 @@ func (p *actionPalette) refresh() {
 			message = "No matching resources. Ctrl-U clears search."
 		} else if p.workflows {
 			message = "No matching workflows. Ctrl-U clears search."
+			if p.packs {
+				message = "No matching packs. Ctrl-U clears search."
+				if p.tabs[p.tab] == packScripts && p.query == "" {
+					message = "No scripts here. Add a scoped plugin in plugins.yaml."
+				}
+			}
 		}
 		if p.resources && len(p.catalog) == 0 {
 			message = "No listable resources discovered. Check F2 and :connection."
 		}
-		if p.tab > 1 && query == "" {
+		if p.tab > 1 && query == "" && tab != packScripts {
 			message = "No results in " + tab + ". Tab changes category."
 		}
 		if tab == "Pinned" && query == "" {
@@ -239,6 +248,9 @@ func (p *actionPalette) Draw(screen tcell.Screen) {
 		title, identity = "Resources", p.contextName
 	} else if p.workflows {
 		title, identity = "Workflows", p.contextName
+		if p.packs {
+			title, identity = "Troubleshooting packs", p.contextName+"  "+p.path
+		}
 	}
 	p.SetTitle(" [::b]" + title + "[-::-]  " + tview.Escape(ui.Truncate(identity, max(1, w-18))) + " ")
 	p.SetTitleColor(config.ReadableForeground(s.Focus.Color(), bg))
@@ -348,7 +360,7 @@ func (p *actionPalette) drawControls(screen tcell.Screen, x, y, width, h int, ex
 			detail = "Open " + strings.TrimPrefix(a.Shortcut, ":") + " in the current context"
 		}
 		if p.workflows && p.guideWidth == 0 {
-			detail = workflowGuide(a.ID)
+			detail = p.guideFor(a)
 		}
 		if !a.Available() {
 			detail, fg = a.UnavailableReason, s.Warning
@@ -375,6 +387,12 @@ func (p *actionPalette) keyboard(e *tcell.EventKey) *tcell.EventKey {
 			p.close()
 		}
 		return nil
+	case tcell.KeyF10:
+		if p.packs {
+			p.close()
+			return nil
+		}
+		return e
 	case tcell.KeyEscape, tcell.KeyCtrlO:
 		p.close()
 		return nil
@@ -454,7 +472,7 @@ func (p *actionPalette) invoke(i int) {
 	}
 	if action.RequiresSelection {
 		current := actionTarget(p.owner, p.app.Config.ActiveContextName())
-		if p.app.Config.ActiveContextName() != p.contextName || current.GVR != p.target.GVR ||
+		if p.app.Config.ActiveContextName() != p.contextName || !sameResourceType(&current, &p.target) ||
 			current.Path() != p.target.Path() || current.UID != p.target.UID ||
 			current.UnavailableReason != p.target.UnavailableReason {
 			p.app.Flash().Err(fmt.Errorf("context or selection changed; reopen actions"))
