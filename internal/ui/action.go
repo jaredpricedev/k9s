@@ -40,6 +40,8 @@ type (
 		Category     string
 		Description  string
 		Action       ActionHandler
+		PackAction   ActionHandler
+		PackPreview  string
 		Availability func() string
 		Opts         ActionOpts
 	}

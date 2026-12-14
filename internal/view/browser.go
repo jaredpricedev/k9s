@@ -49,6 +49,7 @@ type Browser struct {
 	watchGeneration       atomic.Uint64
 	watchListener         *browserWatchListener
 	sessionSelection      *SelectedResourceTarget
+	glance                browserGlance
 	instance              string
 }
 
@@ -174,6 +175,7 @@ func (b *Browser) suggestFilter() model.SuggestionFunc {
 }
 
 func (b *Browser) bindExplorer(actions *ui.KeyActions) {
+	b.bindTools(actions)
 	if b.GVR().String() == client.PodGVR.String() {
 		actions.Add(tcell.KeyF6, ui.NewKeyAction("Pod board", func(*tcell.EventKey) *tcell.EventKey {
 			b.TogglePodBoard()
@@ -208,6 +210,9 @@ func (b *Browser) bindExplorer(actions *ui.KeyActions) {
 		if reason := b.InspectorAvailability(); reason != "" {
 			b.App().Flash().Info(reason)
 		} else {
+			if b.glance.active {
+				b.closeGlance()
+			}
 			b.ToggleInspector()
 		}
 		return nil
@@ -274,6 +279,7 @@ func (b *Browser) Start() {
 
 // Stop terminates browser updates.
 func (b *Browser) Stop() {
+	b.closeGlance()
 	b.watchGeneration.Add(1)
 	b.mx.Lock()
 	if b.cancelFn != nil {

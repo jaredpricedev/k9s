@@ -102,6 +102,9 @@ three failure modes shown in the live K3s terminal captures.
 
 ## Workflow navigation and evidence
 
+The [explorer tools](docs/explorer-tools.md) add a selection drawer, searchable
+troubleshooting packs and a dashboard for saved application scopes.
+
 The [workflow finder](docs/workflows.md) groups built-in commands by task.
 The redesign adds a retained incident timeline, request and sample comparisons,
 a map of observed traffic, section navigation and source-aware layouts for
@@ -161,6 +164,7 @@ assembled separately for distributions and are not source inventory entries.
 - `docs/examples/logging-demo.yaml`
 - `docs/examples/storefront.py`
 - `docs/explorer.md`
+- `docs/explorer-tools.md`
 - `docs/filter-performance-2026-10-04.md`
 - `docs/first-run.md`
 - `docs/flux-status-benchmark-2026-09-06.txt`
@@ -215,12 +219,14 @@ assembled separately for distributions and are not source inventory entries.
 - `internal/certmanager/resource.go`
 - `internal/certmanager/resource_test.go`
 - `internal/client/client.go`
+- `internal/client/config.go`
 - `internal/client/config_snapshot.go`
 - `internal/client/config_snapshot_test.go`
 - `internal/client/gvrs.go`
 - `internal/client/metric_sample.go`
 - `internal/client/metric_sample_test.go`
 - `internal/client/metrics.go`
+- `internal/client/native_write_policy_test.go`
 - `internal/dao/accessor.go`
 - `internal/dao/dp.go`
 - `internal/dao/ds.go`
@@ -410,6 +416,7 @@ assembled separately for distributions and are not source inventory entries.
 - `internal/ui/explorer_test.go`
 - `internal/ui/flash.go`
 - `internal/ui/flash_test.go`
+- `internal/ui/glance.go`
 - `internal/ui/indicator.go`
 - `internal/ui/indicator_identity_test.go`
 - `internal/ui/indicator_test.go`
@@ -454,6 +461,7 @@ assembled separately for distributions and are not source inventory entries.
 - `internal/view/actions.go`
 - `internal/view/alias_test.go`
 - `internal/view/app.go`
+- `internal/view/app_board.go`
 - `internal/view/app_test.go`
 - `internal/view/backup_review.go`
 - `internal/view/browser.go`
@@ -496,6 +504,8 @@ assembled separately for distributions and are not source inventory entries.
 - `internal/view/flux.go`
 - `internal/view/flux_test.go`
 - `internal/view/gitops_review.go`
+- `internal/view/glance.go`
+- `internal/view/glance_test.go`
 - `internal/view/header_layout_test.go`
 - `internal/view/help.go`
 - `internal/view/help_test.go`
@@ -548,9 +558,11 @@ assembled separately for distributions and are not source inventory entries.
 - `internal/view/network_review.go`
 - `internal/view/ns_test.go`
 - `internal/view/operation_runner.go`
+- `internal/view/operation_plugin.go`
 - `internal/view/operation_runner_test.go`
 - `internal/view/operations_integration_test.go`
 - `internal/view/operator_review.go`
+- `internal/view/packs.go`
 - `internal/view/pf_test.go`
 - `internal/view/pod.go`
 - `internal/view/pod_test.go`
@@ -583,6 +595,7 @@ assembled separately for distributions and are not source inventory entries.
 - `internal/view/scale_extender.go`
 - `internal/view/screen_dump_test.go`
 - `internal/view/secret_test.go`
+- `internal/view/session_refresh.go`
 - `internal/view/selected_resource.go`
 - `internal/view/selected_resource_test.go`
 - `internal/view/stream_status_test.go`

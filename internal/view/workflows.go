@@ -19,6 +19,7 @@ const (
 	paletteActions paletteMode = iota
 	paletteResources
 	paletteWorkflows
+	palettePacks
 	workflowsCommand = "workflows"
 )
 
@@ -168,7 +169,7 @@ func (p *actionPalette) drawWorkflowGuide(screen tcell.Screen, x, y, h int) {
 	write(a.Label, s.Text, true)
 	write(a.Shortcut, s.Focus, true)
 	row++
-	write(workflowGuide(a.ID), s.Text, false)
+	write(p.guideFor(a), s.Text, false)
 	row++
 	switch {
 	case !a.Available():

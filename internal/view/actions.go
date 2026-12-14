@@ -173,10 +173,16 @@ func bindPluginAction(r Runner, aa *ui.KeyActions, name string, key tcell.Key, p
 		}
 		slog.Debug("Plugin overrode action shortcut", slogs.Plugin, name, slogs.Key, plugin.ShortCut)
 	}
-	aa.Add(key, ui.NewKeyActionWithOpts(plugin.Description, pluginAction(r, plugin), ui.ActionOpts{
+	binding := ui.NewKeyActionWithOpts(plugin.Description, pluginAction(r, plugin), ui.ActionOpts{
 		Visible: true, Plugin: true,
 		Dangerous: plugin.Dangerous || len(pluginDebugCommands(plugin.Command, plugin.Args, plugin.Pipes)) > 0,
-	}))
+	})
+	confirmed := *plugin
+	confirm := true
+	confirmed.Confirm = &confirm
+	binding.PackAction = pluginAction(r, &confirmed)
+	binding.PackPreview = plugin.Command
+	aa.Add(key, binding)
 	return nil
 }
 

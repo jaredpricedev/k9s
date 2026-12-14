@@ -110,7 +110,7 @@ func (c *Command) suggestionAliases() []string {
 
 func (c *Command) updateSuggestionAliases() {
 	aliases := []string{
-		workflowsCommand, timelineCommand,
+		workflowsCommand, timelineCommand, packsCommand, appBoardCommand, glanceCommand,
 		operatorCommandToken, upgradeReadinessCommand, fleetCommandToken, backupCommandToken, historyCommand, providersCommand, capacityCommandToken,
 		"operations", "ops", configurationCommand, localSessionsCommand, "local-sessions", storageCommandToken, gitopsCommandToken,
 		jobReviewCommandToken, maintenanceCommandToken, accessCommandName, taskbookCommandName,
@@ -311,6 +311,16 @@ func (c *Command) toolkitCmd(p *cmd.Interpreter) bool {
 	switch p.Cmd() {
 	case timelineCommand:
 		c.investigationCommand(timelineCommand)
+	case packsCommand:
+		c.app.showPicker(nil, palettePacks)
+	case appBoardCommand:
+		c.app.openAppBoard()
+	case glanceCommand:
+		if v, ok := c.app.Content.Top().(ResourceViewer); ok && v.GetTable() != nil && v.GetTable().browser != nil {
+			v.GetTable().browser.toggleGlance(nil)
+		} else {
+			c.app.Flash().Info("Open a resource list first")
+		}
 	case workflowsCommand:
 		c.app.workflowsCmd(nil)
 	case accessCommandName:

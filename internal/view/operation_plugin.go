@@ -35,6 +35,7 @@ type pluginInvocation struct {
 	destination       *clientcmdapi.Config
 	prepared          bool
 	debugWrite        bool
+	packOutput        bool
 }
 
 func capturePluginInvocation(r Runner, p *config.Plugin) (*pluginInvocation, error) {
@@ -68,7 +69,7 @@ func capturePluginInvocation(r Runner, p *config.Plugin) (*pluginInvocation, err
 	}
 	inv.target = SelectedResourceTarget{Context: inv.contextName, Name: inv.path}
 	if connection := r.App().Conn(); connection != nil && connection.Config() != nil {
-		inv.actorREST = connection.Config().RESTConfig
+		inv.actorREST = connection.Config().ResolvedDestination
 		inv.namespace = client.CleanseNamespace(r.App().Config.ActiveNamespace())
 	}
 	if v, ok := r.(ResourceViewer); ok {
@@ -255,13 +256,17 @@ func (i *pluginInvocation) execute(values dialog.PluginInputValues) {
 				return err
 			}
 			fmt.Fprintln(operationOutput(ctx), "External command exited successfully. Remote effects and Kubernetes acceptance were not separately observed.")
-			if i.plugin.OverwriteOutput {
+			if i.plugin.OverwriteOutput || i.packOutput {
 				for status := range statuses {
 					if strings.HasPrefix(status, outputPrefix) && i.runner.App().IsRunning() {
 						text := strings.TrimSpace(strings.TrimPrefix(status, outputPrefix))
 						go i.runner.App().QueueUpdateDraw(func() {
 							if i.runner.App().IsRunning() && i.current() {
-								i.runner.App().Flash().Info(text)
+								if i.packOutput {
+									i.showPackOutput(text)
+								} else {
+									i.runner.App().Flash().Info(text)
+								}
 							}
 						})
 					}

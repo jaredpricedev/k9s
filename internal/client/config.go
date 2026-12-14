@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright Authors of K9s
+// Modified for k9+; see NOTICE.
 
 package client
 
@@ -58,11 +59,23 @@ func (c *Config) CallTimeout() time.Duration {
 }
 
 func (c *Config) RESTConfig() (*restclient.Config, error) {
+	cfg, err := c.ResolvedDestination()
+	if err != nil {
+		return nil, err
+	}
+	return nativeWritePolicy(cfg), nil
+}
+
+// ResolvedDestination returns the actor before applying the native client's
+// retry policy. Use this for freezing a session or exporting a CLI destination.
+// Custom transports remain visible to the CLI compatibility check. Native
+// clients must use RESTConfig, including when dialing a frozen session.
+func (c *Config) ResolvedDestination() (*restclient.Config, error) {
 	c.mx.RLock()
 	prepared := c.preparedREST
 	c.mx.RUnlock()
 	if prepared != nil {
-		return nativeWritePolicy(prepared), nil
+		return restclient.CopyConfig(prepared), nil
 	}
 	cfg, err := c.clientConfig().ClientConfig()
 	if err != nil {
@@ -76,7 +89,7 @@ func (c *Config) RESTConfig() (*restclient.Config, error) {
 		cfg.Burst = defaultBurst
 	}
 
-	return nativeWritePolicy(cfg), nil
+	return cfg, nil
 }
 
 // Flags returns configuration flags.
