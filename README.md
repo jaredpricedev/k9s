@@ -12,13 +12,14 @@ endorsed by the k9s maintainers.
 
 The app displays **k9+**; its command and package name are **`k9plus`**.
 
-![Live Pod board with 16 of 19 Pods ready, three flagged and a crash-looping payment worker](docs/evidence/explorer/board-k3s.png)
+![Live Pod board with three resource tabs and the failing payment worker selected](docs/evidence/tabs/board.png)
 
-Open Pods with **F1** and press **F6** to see placement, readiness, restarts
-and measured usage for the current results. **F7** moves between nodes.
-**F3** and **F5** jump between flagged rows. **F4** toggles the inspector.
-Search for actions with **Ctrl-O** and pin favorites with **Ctrl-P** in
-any picker.
+Press **+** to open a resource in another tab. Use **Tab** and **Shift-Tab**
+to switch. Press **.** to preview the selected row and **j** or **k** to
+scan nearby resources. **Esc** returns to the list. **F6** toggles the Pod
+board and **F4** toggles the inspector.
+
+[See all three layouts](docs/evidence/tabs/README.md) · [Quick Look](docs/evidence/tabs/quick.png) · [Dense table](docs/evidence/tabs/table.png) · [80-column view](docs/evidence/tabs/compact.png)
 
 Press **F8** to search 37 workflows. Try **timeline** on a crashing Pod,
 **capacity** then **7** on a Namespace, or **rollout** on a Deployment.
@@ -105,6 +106,8 @@ and [Hubble measurements](docs/hubble-performance-2026-10-04.md).
 
 | Task | Command or key |
 | --- | --- |
+| Open, switch or close a resource tab | `+`, `Tab` / `Shift-Tab`, `Ctrl-X` |
+| Preview a resource and move through results | `.`, then `j` / `k` or `F3` / `F5`. Press `Esc` to return |
 | Search resources / actions | `F1` / `Ctrl-O`, then type or use `Tab` to change category |
 | Jump to the next / previous fault or log warning | `F3` / `F5` |
 | Toggle Pod board / move to next node | `F6` / `F7` |

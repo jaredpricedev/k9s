@@ -6,7 +6,7 @@ Select one Vault Pod or its StatefulSet. Press **F8**, search for
 **Unseal Vault Pods**, and press **Enter**. The same screen opens with
 `:vault-unseal` or **Ctrl-O** and a search for **Vault**.
 
-![One open Pod and two sealed Pods in a test StatefulSet](evidence/vault/review.png)
+![The four runbook stages and three already open Pods](evidence/tabs/vault.png)
 
 ## Operator steps
 

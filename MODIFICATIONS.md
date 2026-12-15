@@ -100,6 +100,11 @@ The Pod board maps placement, sampled resource usage and recent changes
 in the current results. A disposable storefront example reproduces the
 three failure modes shown in the live K3s terminal captures.
 
+Resource tabs remember each list’s namespace, query, sort and selected UID.
+Quick Look follows the cursor and shows recent Pod exits from the local cache.
+The [layout gallery](docs/evidence/tabs/README.md) shows the same incident
+on the Pod board, in Quick Look and in the dense table.
+
 ## Workflow navigation and evidence
 
 The [workflow finder](docs/workflows.md) groups built-in commands by task.
@@ -875,3 +880,29 @@ assembled separately for distributions and are not source inventory entries.
 - `docs/evidence/workflows/workflows-80.txt`
 - `docs/evidence/workflows/yaml-136.png`
 - `docs/evidence/workflows/yaml-136.txt`
+
+### Resource tabs and Quick Look
+
+- `docs/evidence/tabs/README.md`
+- `docs/evidence/tabs/board.png`
+- `docs/evidence/tabs/board.txt`
+- `docs/evidence/tabs/compact.png`
+- `docs/evidence/tabs/compact.txt`
+- `docs/evidence/tabs/quick.png`
+- `docs/evidence/tabs/quick.txt`
+- `docs/evidence/tabs/table.png`
+- `docs/evidence/tabs/table.txt`
+- `docs/evidence/tabs/vault.png`
+- `docs/evidence/tabs/vault.txt`
+- `internal/ui/gauge.go`
+- `internal/ui/pod_overview.go`
+- `internal/ui/pod_profile.go`
+- `internal/ui/pod_profile_test.go`
+- `internal/ui/quick_look.go`
+- `internal/ui/resource_tabs.go`
+- `internal/ui/resource_tabs_test.go`
+- `internal/view/investigation_acceptance_test.go`
+- `internal/view/quick_look.go`
+- `internal/view/quick_look_test.go`
+- `internal/view/resource_tabs.go`
+- `internal/view/session_refresh.go`

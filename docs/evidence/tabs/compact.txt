@@ -1,0 +1,24 @@
+▟▟▟ k9+   [RO] ● CONNECTED  │  ctx:default ns:storefront     CPU 1%  MEM 18%  F2
+  enter  View   d  Describe   /  Filter Mode         ctrl+o  Actions   ?  Help
+  > pods   deployments   services   + Tab     Tab Next  ^X Close  . Quick look
+ POD BOARD   pods(storefront)[19]                                    3 flagged
+    ▀▀▀▀▀▀▀▀▀▀▀   READINESS           PLACEMENT                 Pods    Ready
+   ▀▀▀▀▀▀▀▀▀▀▀▀▀  16/19 ready         cplane-01    ■■■■■■■         7      7/7
+  ▀▀▀▀       ▀▀▀▀ 6 restarts          node-01      ■ ■             2      2/2
+  ▀▀▀   84%   ▀▀▀                   > node-02      ■■■■■■!■!       9      7/9
+  ▀▀▀▀       ▀▀▀▀ 17m CPU             Unassigned   !               1      0/1
+   ▀▀▀▀▀▀▀▀▀▀▀▀▀  76Mi memory
+    ▀▀▀▀▀▀▀▀▀▀▀   17/19 sampled       ■ ready    ! flagged    · other
+
+    NAME↑                          READY STATUS            RESTARTS CPU AGE
+    checkout-api-75c8449f9f-5zl82  1/1   Running                  0   1 11m
+    checkout-api-75c8449f9f-brn45  1/1   Running                  0   1 11m
+    checkout-api-75c8449f9f-x2nbw  1/1   Running                  0   1 11m
+    fulfillment-7d767688bd-9gnss   0/1   Pending                  0 n/a 11m
+    gateway-5674d6cbd-cnmpr        1/1   Running                  0   1 11m
+    gateway-5674d6cbd-nzjb2        1/1   Running                  0   1 11m
+    orders-api-79f4dd8664-92sxj    1/1   Running                  0   1 11m
+    orders-api-79f4dd8664-dfprn    1/1   Running                  0   1 11m
+  > payment-worker-774c8d…d7-nddxv 0/1   CrashLoopBackOff         6 n/a 11m
+  F6 Table   F7 Next node   F3 Next fault   F4 Inspector               16 / 19
+  <pod>     F1 Resources   F8 Workflows   : Command   [ ] History   - Last view

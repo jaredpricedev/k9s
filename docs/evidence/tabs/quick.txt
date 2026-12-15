@@ -1,0 +1,36 @@
+▟▟▟ k9+   [RO] ● CONNECTED  │  ctx:default ns:storefront                                                         CPU 1%  MEM 18%  F2:destination
+  j/k  Move   esc  Back
+  > pods   deployments   services   + New tab                   Tab Next  ^X Close  . Quick look                    INSPECTOR
+ POD BOARD   pods(storefront)[19]                                                      3 flagged
+    ▀▀▀▀▀▀▀▀▀▀▀   READINESS              PLACEMENT                                Pods    Ready     storefront/payment-worker-774c8d65d7-nddxv
+   ▀▀▀▀▀▀▀▀▀▀▀▀▀  16/19 ready            cplane-01         ■ ■ ■ ■ ■ ■ ■             7      7/7
+  ▀▀▀▀       ▀▀▀▀ 6 restarts             node-01           ■ ■                       2      2/2      FLAGGED    CrashLoopBackOff
+  ▀▀▀   84%   ▀▀▀                      > node-02           ■ ■ ■ ■ ■ ■ ! ■ !         9      7/9     container ready check failed: 0 of 1
+  ▀▀▀▀       ▀▀▀▀ 17m CPU                Unassigned        !                         1      0/1
+   ▀▀▀▀▀▀▀▀▀▀▀▀▀  76Mi memory      QUICK LOOK     pods                                             16 / 19
+    ▀▀▀▀▀▀▀▀▀▀▀   17/19 sampled                                                                                 t   Last termination
+                                   storefront/payment-worker-774c8d65d7-nddxv                                    l Logs   y YAML
+    NAME↑                          CrashLoopBackOff
+    account-api-77cd7bb796-lsgwr                                                                                 0/1
+    account-api-77cd7bb796-ql8pg    FLAGGED   container ready check failed: 0 of 1                               6
+    cart-api-657b4fdc57-54m28                                                                                    10m
+    cart-api-657b4fdc57-bs8fk      payment-worker Last exit 78 Error                                             10.42.2.12
+    catalog-6dd546898f-5tml6       Enter   Investigate conditions, exits and events                              node-02
+    catalog-6dd546898f-kfjzg                                                                                     Burstable
+    catalog-6dd546898f-nv795       READY       0/1                      RESTARTS    6                            n/a
+    checkout-api-75c8449f9f-5zl8   AGE         10m                      IP          10.42.2.12                   n/a
+    checkout-api-75c8449f9f-brn4   NODE        node-02                  QOS         Burstable                    default
+    checkout-api-75c8449f9f-x2nb   CPU         n/a                      MEM         n/a
+    fulfillment-7d767688bd-9gnss   ACCOUNT     default                                                            TABLE ORDER
+    gateway-5674d6cbd-cnmpr                                                                                     ─────────────█───
+    gateway-5674d6cbd-nzjb2                                                                                     ████████·████·███
+    orders-api-79f4dd8664-92sxj              j/k Move   F3/F5 Faults   Enter Investigate   Esc Back             ▄▄▃▃▃███·▃▃▆▆·██▄
+    orders-api-79f4dd8664-dfprn      ●  1/1   Running                  0   1     10   5 10m
+  > payment-worker-774c8d65d7-nddxv  ●  0/1   CrashLoopBackOff         6 n/a    n/a n/a 10m         RECENT CHANGES
+    payments-api-6946f55d7d-7hbwl    ●  1/1   Running                  0   1     10   7 10m         Watching current results
+    payments-api-6946f55d7d-ggj94    ●  1/1   Running                  0   1     10   7 10m
+    recommendations-75475ff7bd-z8jp7 ●  0/1   Running                  0   1     10   3 10m
+
+
+  F6 Table   F7 Next node   F3 Next fault   F4 Hide inspector   F5 Previous              16 / 19
+  <pod>

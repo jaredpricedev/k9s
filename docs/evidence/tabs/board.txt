@@ -1,0 +1,36 @@
+▟▟▟ k9+   [RO] ● CONNECTED  │  ctx:default ns:storefront                                                         CPU 1%  MEM 18%  F2:destination
+  enter  View   d  Describe   /  Filter Mode   l  Logs   esc  Filter Reset                                           ctrl+o  Actions   ?  Help
+  > pods   deployments   services   + New tab                   Tab Next  ^X Close  . Quick look                    INSPECTOR
+ POD BOARD   pods(storefront)[19]                                                      3 flagged
+    ▀▀▀▀▀▀▀▀▀▀▀   READINESS              PLACEMENT                                Pods    Ready     storefront/payment-worker-774c8d65d7-nddxv
+   ▀▀▀▀▀▀▀▀▀▀▀▀▀  16/19 ready            cplane-01         ■ ■ ■ ■ ■ ■ ■             7      7/7
+  ▀▀▀▀       ▀▀▀▀ 6 restarts             node-01           ■ ■                       2      2/2      FLAGGED    CrashLoopBackOff
+  ▀▀▀   84%   ▀▀▀                      > node-02           ■ ■ ■ ■ ■ ■ ! ■ !         9      7/9     container ready check failed: 0 of 1
+  ▀▀▀▀       ▀▀▀▀ 17m CPU                Unassigned        !                         1      0/1
+   ▀▀▀▀▀▀▀▀▀▀▀▀▀  76Mi memory                                                                       INVESTIGATE
+    ▀▀▀▀▀▀▀▀▀▀▀   17/19 sampled          ■ ready    ! flagged    · other                            :troubleshoot   Last termination
+                                                                                                    d Describe   l Logs   y YAML
+    NAME↑                            PF READY STATUS            RESTARTS CPU %CPU/R MEM AGE
+    account-api-77cd7bb796-lsgwr     ●  1/1   Running                  0   1     10   6 10m         ready        0/1
+    account-api-77cd7bb796-ql8pg     ●  1/1   Running                  0   1     10   6 10m         restarts     6
+    cart-api-657b4fdc57-54m28        ●  1/1   Running                  0   1     10   3 10m         age          10m
+    cart-api-657b4fdc57-bs8fk        ●  1/1   Running                  0   1     10   3 10m         ip           10.42.2.12
+    catalog-6dd546898f-5tml6         ●  1/1   Running                  0   1     10   2 10m         node         node-02
+    catalog-6dd546898f-kfjzg         ●  1/1   Running                  0   1     10   2 10m         qos          Burstable
+    catalog-6dd546898f-nv795         ●  1/1   Running                  0   1     10   2 10m         cpu          n/a
+    checkout-api-75c8449f9f-5zl82    ●  1/1   Running                  0   1     10   7 10m         mem          n/a
+    checkout-api-75c8449f9f-brn45    ●  1/1   Running                  0   1     10   7 10m         account      default
+    checkout-api-75c8449f9f-x2nbw    ●  1/1   Running                  0   1     10   7 10m
+    fulfillment-7d767688bd-9gnss     ●  0/1   Pending                  0 n/a    n/a n/a 10m         POD PEAKS  /  TABLE ORDER
+    gateway-5674d6cbd-cnmpr          ●  1/1   Running                  0   1     10   2 10m         Restarts  ───────────────█───
+    gateway-5674d6cbd-nzjb2          ●  1/1   Running                  0   1     10   2 10m         CPU       ██████████·████·███
+    orders-api-79f4dd8664-92sxj      ●  1/1   Running                  0   1     10   5 10m         Memory    ▇▇▄▄▃▃▃███·▃▃▆▆·██▄
+    orders-api-79f4dd8664-dfprn      ●  1/1   Running                  0   1     10   5 10m
+  > payment-worker-774c8d65d7-nddxv  ●  0/1   CrashLoopBackOff         6 n/a    n/a n/a 10m         RECENT CHANGES
+    payments-api-6946f55d7d-7hbwl    ●  1/1   Running                  0   1     10   7 10m         Watching current results
+    payments-api-6946f55d7d-ggj94    ●  1/1   Running                  0   1     10   7 10m
+    recommendations-75475ff7bd-z8jp7 ●  0/1   Running                  0   1     10   3 10m
+
+
+  F6 Table   F7 Next node   F3 Next fault   F4 Hide inspector   F5 Previous              16 / 19
+  <pod>     F1 Resources   F8 Workflows   : Command   [ ] History   - Last view   Ctrl-E Header   Ctrl-G Path

@@ -2,6 +2,37 @@
 
 # Resource explorer
 
+## Work across resources
+
+On a top-level Kubernetes list, press **+** to choose another resource.
+Type a name and press **Enter**. From the regular **F1** picker, **Ctrl-T**
+opens the highlighted resource in a new tab. **Enter** there replaces
+the current view as before.
+
+| Key | On a resource list |
+| --- | --- |
+| **Tab** / **Shift-Tab** | Cycle through open tabs. With one tab, open the new tab picker. |
+| **Ctrl-X** | Close the active tab. The last tab stays open. |
+| **.** | Open Quick Look. Move with **j/k**, arrow keys, **F3/F5** or the mouse wheel. |
+| **Esc** | Close Quick Look on the current selection. The filter and marks stay in place. |
+| **Enter** in Quick Look | On a Pod with a known UID, open its read-only investigation. |
+
+Up to eight resource tabs can share a context. Returning to one restores
+its namespace, query, sort, board and inspector preferences. k9+ starts
+a fresh list and checks the previous selection against the current object
+UID. If the object changed, check the current row before acting. Marks
+are cleared when leaving a tab. Background tabs keep no running browser
+watch or stored API objects. Changing context or replacing a cluster
+session clears the tabs. Use **Esc** to leave nested views before switching.
+Inside prompts, pickers and forms, **Tab** keeps its local meaning.
+
+Quick Look uses the current table. On Pods it can also show the most
+recent exit of up to two containers from the local cache. A missing exit
+record means the cache has no matching record to show. Opening the
+preview itself makes no additional Kubernetes request.
+
+[Compare the dashboard, Quick Look and dense table](evidence/tabs/README.md)
+
 ## From a Pod list to the first failure
 
 1. Press **F2** to check the full context, namespace and connection. The header
@@ -23,12 +54,12 @@
 
 ## Follow placement and recovery
 
-Press **F6** in Pods, or search for `Pod board` in **Ctrl-O**. The table
-keeps its cursor, marks and commands. A filter such as `/payment` or
-**Ctrl-Z** narrows both the table and the board. Press **F6** again to
-return the space to the table.
+The board opens with Pods when space permits. Headless mode starts with
+the table. Switch layouts with **F6** or search for `Pod board` in **Ctrl-O**.
+The table keeps its cursor, marks and commands. A filter such as
+`/payment` or **Ctrl-Z** narrows both the table and the board.
 
-![Pod board during a three-node K3s incident](evidence/explorer/board-k3s.png)
+![Pod board during a three-node K3s incident](evidence/tabs/board.png)
 
 - **F7** visits nodes by name, then Pods without a node assignment. It
   selects the first flagged Pod on that node, or its first result if none
@@ -37,13 +68,20 @@ return the space to the table.
   in that cell is flagged. With mouse support enabled, click a node name
   or a marker. A grouped marker selects its first flagged Pod when possible.
 - **Ready** counts running Pods with all containers ready and no failing
-  check. Completed Jobs do not count as running. The second bar shows the
-  fraction of Pods with a nonzero restart count. Restart totals belong to
-  the current Pods and can fall when Kubernetes replaces a Pod.
+  check. Completed Jobs do not count as running. The ring shows the ready
+  percentage, rounded down. In the compact summary, the restart bar shows
+  the fraction of Pods with a nonzero restart count. Restart totals belong
+  to the current Pods and can fall when Kubernetes replaces a Pod.
 - **CPU** and **memory** sum reported table values in millicores and MiB.
-  Their bars show sample coverage. For example, `17/19 sampled` excludes
+  The compact bars show sample coverage. For example, `17/19 sampled` excludes
   two Pods from that total. If there are no samples the value is `n/a`.
   These sums can differ from cluster totals due to scope, timing and rounding.
+- **Pod peaks** in the wide inspector compares Pods in table order.
+  Each row scales to its own largest value. For more than 24 results,
+  each position shows the largest sample in one group of adjacent rows.
+  A dot indicates no sample, a dash means zero, and the highlighted
+  position follows the selected Pod. The horizontal axis follows the
+  current sort order, with no time axis.
 - **Recent changes** in the side inspector holds up to five observed changes
   to result membership, status, readiness or restarts. Times are local
   observation times. A Pod leaving the results can have several causes.
@@ -68,7 +106,7 @@ python3 docs/examples/storefront.py | kubectl apply -f -
 k9plus --readonly -n storefront -c pods
 ```
 
-Once the other workloads settle, press **F6** and use **F3** to visit the
+Once the other workloads settle, use **F3** to visit the
 three failures. Open the payment worker with `l`, then press **F3** and
 **Enter** to inspect the error. The parsed field names `QUEUE_NAME`.
 Press **Esc** twice to return to the board.
