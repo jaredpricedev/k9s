@@ -108,6 +108,13 @@ a map of observed traffic, section navigation and source-aware layouts for
 specialist reviews. [Terminal evidence](docs/evidence/workflows/README.md)
 separates the live K3s exercise from tests using a disposable local API.
 
+## Vault runbook
+
+The [Vault runbook](docs/vault-unseal.md) verifies a selected StatefulSet,
+opens bounded per-Pod streams and handles masked Shamir shares in memory.
+It includes tests for cancellation, destination changes and transport failures
+plus terminal observations from a disposable three-replica test cluster.
+
 ## Changed files relative to upstream
 
 The change/release increment adds `internal/review` for explicit local source
@@ -189,6 +196,7 @@ assembled separately for distributions and are not source inventory entries.
 - `docs/superpowers/specs/2026-09-06-flux-review-design.md`
 - `docs/superpowers/specs/2026-09-06-log-workbench.md`
 - `docs/validation-2026-10-04.md`
+- `docs/vault-unseal.md`
 - `docs/workflows.md`
 - `docs/workload-relationships.md`
 
@@ -239,6 +247,8 @@ assembled separately for distributions and are not source inventory entries.
 - `internal/dao/log_options.go`
 - `internal/dao/log_read.go`
 - `internal/dao/pod.go`
+- `internal/dao/pod_stream.go`
+- `internal/dao/port_forward_transport.go`
 - `internal/dao/readlogs_test.go`
 - `internal/dao/recorder.go`
 - `internal/dao/recorder_sample_test.go`
@@ -321,6 +331,12 @@ assembled separately for distributions and are not source inventory entries.
 - `internal/render/node.go`
 - `internal/render/pod.go`
 - `internal/render/pod_test.go`
+- `internal/vaultunseal/client.go`
+- `internal/vaultunseal/client_test.go`
+- `internal/vaultunseal/keys.go`
+- `internal/vaultunseal/plan.go`
+- `internal/vaultunseal/run.go`
+- `internal/vaultunseal/run_test.go`
 - `internal/view/capacity_review.go`
 - `internal/view/capacity_review_test.go`
 - `internal/storage/collect.go`
@@ -465,6 +481,7 @@ assembled separately for distributions and are not source inventory entries.
 - `internal/view/cluster_info.go`
 - `internal/view/cluster_info_test.go`
 - `internal/view/cm_test.go`
+- `internal/view/cmd/interpreter.go`
 - `internal/view/command.go`
 - `internal/view/configuration_review.go`
 - `internal/view/container_test.go`
@@ -587,6 +604,10 @@ assembled separately for distributions and are not source inventory entries.
 - `internal/view/table.go`
 - `internal/view/table_filter.go`
 - `internal/view/table_filter_test.go`
+- `internal/view/vault_input.go`
+- `internal/view/vault_render.go`
+- `internal/view/vault_unseal.go`
+- `internal/view/vault_unseal_test.go`
 - `internal/view/workflows.go`
 - `internal/view/workflows_test.go`
 - `internal/view/workload_relationship_map.go`
@@ -827,6 +848,9 @@ assembled separately for distributions and are not source inventory entries.
 - `docs/evidence/validation-2026-10-04/workspace-followup-race.txt`
 - `docs/evidence/validation-2026-10-04/workspace-followup.txt`
 - `docs/evidence/validation-2026-10-04/workspace.txt`
+- `docs/evidence/vault/results.txt`
+- `docs/evidence/vault/review.png`
+- `docs/evidence/vault/review.txt`
 - `docs/evidence/workflows/README.md`
 - `docs/evidence/workflows/capacity-136.png`
 - `docs/evidence/workflows/capacity-136.txt`

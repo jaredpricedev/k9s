@@ -189,7 +189,9 @@ func (a *App) layout(ctx context.Context) {
 				a.Crumbs().Draw(screen)
 				x, w = x+trail, w-trail
 			}
-			a.drawNavigation(screen, x, y, w)
+			if _, private := a.Content.Top().(*vaultView); !private {
+				a.drawNavigation(screen, x, y, w)
+			}
 		}
 		return x + 1, y, max(0, w-2), h
 	})
@@ -894,7 +896,7 @@ func retainedDisconnectedWorkspace(c model.Component) bool {
 	switch c.(type) {
 	case *connectionHealthDetails, *dailyWorkspace, *desiredReviewView, *rolloutReviewView,
 		*capacityView, *configurationView, *localSessions, *storageView, *gitopsView,
-		*jobReviewView, *networkReviewView, *maintenanceView, *accessView, *taskbookView, *changeSetView, *fleetWorkspace,
+		*jobReviewView, *networkReviewView, *maintenanceView, *vaultView, *accessView, *taskbookView, *changeSetView, *fleetWorkspace,
 		*upgradeReadinessDetails, *securityReviewView, *backupView, *historyView, *operatorView:
 		return true
 	default:

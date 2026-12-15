@@ -35,6 +35,7 @@ type Menu struct {
 	width        int
 	naturalWidth int
 	compact      bool
+	exclusive    bool
 }
 
 // NewMenu returns a new menu.
@@ -58,20 +59,23 @@ func (m *Menu) StylesChanged(s *config.Styles) {
 
 // StackPushed notifies a component was added.
 func (m *Menu) StackPushed(c model.Component) {
-	m.HydrateMenu(c.Hints())
+	m.StackTop(c)
 }
 
 // StackPopped notifies a component was removed.
 func (m *Menu) StackPopped(_, top model.Component) {
 	if top != nil {
-		m.HydrateMenu(top.Hints())
+		m.StackTop(top)
 	} else {
+		m.exclusive = false
 		m.HydrateMenu(nil)
 	}
 }
 
 // StackTop notifies the top component.
 func (m *Menu) StackTop(t model.Component) {
+	mode, ok := t.(interface{ ExclusiveInput() bool })
+	m.exclusive = ok && mode.ExclusiveInput()
 	m.HydrateMenu(t.Hints())
 }
 
@@ -130,6 +134,9 @@ func (m *Menu) SetCompact(compact bool) {
 func (m *Menu) buildCompact() {
 	p := m.styles.Semantic()
 	reserve := []model.MenuHint{{Mnemonic: "ctrl+o", Description: "Actions", Visible: true}, {Mnemonic: "?", Description: "Help", Visible: true}}
+	if m.exclusive {
+		reserve = nil
+	}
 	var primary model.MenuHints
 	for _, hint := range m.hints {
 		if hint.Priority > 0 {

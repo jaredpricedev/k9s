@@ -50,6 +50,7 @@ var workflows = []workflowSpec{
 	{4, "dependency-review", "Dependency evidence", "Follow explicit references and reported relationships for a Service."},
 	{4, "cilium", "Hubble flows", "Check Relay status and browse observed network traffic."},
 	{4, "tls", "Certificate details", "Inspect certificate dates and identities for an Ingress, Secret or Certificate."},
+	{5, vaultCommand, "Unseal Vault Pods", "Runbook for a single StatefulSet. Check seal status, enter masked Shamir shares once and verify each Pod."},
 	{5, "access", "Check permissions", "Ask one RBAC authorization question. Edit the question before submitting it."},
 	{5, "security-review", "Workload security", "Review declared privileges, service accounts and container isolation settings."},
 	{6, "capacity", "Capacity and autoscaling", "Review requests, usage, constraints and autoscaling evidence."},

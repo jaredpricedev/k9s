@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright Authors of K9s
+// Modified for k9+; see NOTICE.
 
 package cmd
 
@@ -8,7 +9,6 @@ import (
 	"strings"
 
 	"github.com/derailed/k9s/internal/client"
-	"github.com/derailed/k9s/internal/slogs"
 	"k8s.io/apimachinery/pkg/labels"
 )
 
@@ -74,7 +74,7 @@ func (c *Interpreter) grok() {
 			lbls = line[start+1 : end]
 			line = strings.TrimSpace(strings.Replace(line, "'"+lbls+"'", "", 1))
 		} else {
-			slog.Error("Unmatched single quote in command line", slogs.Line, c.line)
+			slog.Error("Unmatched single quote in command line")
 			line = ""
 		}
 	}

@@ -1,0 +1,24 @@
+ k9+   [RW] CONNECTED ctx:default ns:vault-rehearsal         CPU 1%  MEM 15%  F2
+  f2  Full target   esc  Cancel / back
+ VAULT   /   Unseal runbook                                    03  RESULTS
+ default   /   vault-rehearsal/vault
+ TLS   vault.vault-rehearsal.svc:8200
+ 3 Pods   3 open   0 sealed   0 blocked   3 of 5 shares
+ Server   hashicorp/vault:1.20.4
+ POD          STATUS       KEYS   DETAIL
+ vault-0      Skipped        -    Already unsealed
+ vault-1      Unsealed     3/3    Verified
+ vault-2      Unsealed     3/3    Verified
+
+
+
+
+
+
+
+
+
+
+ Finished. Shares cleared. Review the results below.
+ ^R Recheck   ^T TLS/HTTP   Esc Back
+       😎 INFO: Viewing apps/v1/statefulsets in namespace vault-rehearsal

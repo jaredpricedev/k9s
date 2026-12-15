@@ -61,6 +61,7 @@ and the identity of historical Pods with the same name remain unverified.
 | --- | --- |
 | YAML, Describe and supported text reports | **F3** and **F5** move by section. **F4** toggles an outline on wider displays. Search, copy and save use the report content. |
 | Capacity, Storage, Configuration, GitOps, Network, Maintenance, Backup and Operator | Use numbers or **Tab** to switch sections. Click the section list in a wide terminal. **F4** toggles the summary when space permits. Counts describe retained records, including partial results. |
+| [Vault unseal](vault-unseal.md) | Select a Vault Pod or StatefulSet. **F2** reviews targets, **Enter** opens masked fields and **F9** starts the run. |
 | Pulse | **F3** and **F5** visit flags and coverage problems. Trends keep up to 24 fresh observations per series. **c** changes chart mode in wide terminals with icons enabled. |
 | XRay | **Left** collapses or moves to the parent. **Right** expands or moves to a child. **F3** and **F5** move between flagged branches. |
 | Hubble peers | **m** freezes a map of observed, directed traffic. **Enter** drills into a group. **Esc** returns. **F3** and **F5** visit drops or errors. Requires [Hubble Relay](hubble.md). |

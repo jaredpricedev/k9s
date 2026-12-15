@@ -104,6 +104,10 @@ func actionCatalog(owner actionOwner, app *App) []ui.ActionDescriptor {
 			Handler: func(*tcell.EventKey) *tcell.EventKey { app.openResourceComparison(target); return nil },
 		})
 	}
+	result = append(result, ui.ActionDescriptor{
+		ID: "resource.vault-unseal", Label: "Unseal Vault Pods", Category: ui.ActionChange, Shortcut: ":" + vaultCommand, Discoverable: true,
+		RequiresSelection: true, UnavailableReason: vaultAvailability(&target, app), Handler: func(*tcell.EventKey) *tcell.EventKey { app.openVault(&target); return nil },
+	})
 	result = append(result, investigationActions(owner, app)...)
 	result = append(result, changeReviewActions(owner, app)...)
 	result = append(result, jobReviewActions(owner, app)...)
