@@ -68,7 +68,7 @@ func TestNewCrumbs(t *testing.T) {
 	v.StackPushed(makeComponent("c2"))
 	v.StackPushed(makeComponent("c3"))
 
-	assert.Equal(t, "[#e1e7e3:#131a1e:b] <c1> [-:#0b0e11:-] [#e1e7e3:#131a1e:b] <c2> [-:#0b0e11:-] [#444645:#79c7d4:b] <c3> [-:#0b0e11:-] \n", v.GetText(false))
+	assert.Equal(t, "[#e8edff:#161b32:b] <c1> [-:#0b0e1c:-] [#e8edff:#161b32:b] <c2> [-:#0b0e1c:-] [#52535a:#65e3ff:b] <c3> [-:#0b0e1c:-] \n", v.GetText(false))
 }
 
 // Helpers...

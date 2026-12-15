@@ -10,6 +10,7 @@ import (
 	"github.com/derailed/k9s/internal"
 	"github.com/derailed/k9s/internal/client"
 	"github.com/derailed/k9s/internal/config/mock"
+	"github.com/derailed/k9s/internal/dao"
 	"github.com/derailed/k9s/internal/model"
 	"github.com/derailed/k9s/internal/ui"
 	"github.com/derailed/tcell/v2"
@@ -143,4 +144,88 @@ func TestPulseIgnoresObservationsFromAnotherNamespace(t *testing.T) {
 	p.PulseChanged(model.HealthPoint{GVR: client.PodGVR, Namespace: "another-namespace", State: model.HealthAvailable, Total: 99, ObservedAt: now, CheckedAt: now})
 	require.Equal(t, model.HealthLoading, p.healthPoints[client.PodGVR].State)
 	require.False(t, p.healthPoints[client.PodGVR].HasValue())
+}
+
+func TestPulseIssueJumpTrendsAndCoverage(t *testing.T) {
+	p := pulseLayoutFixture(t)
+	p.app.Config.K9s.UI.NoIcons = true
+	now := time.Now()
+	observe := func(gvr *client.GVR, at time.Time, state model.HealthState, faults int) {
+		pt := model.HealthPoint{GVR: gvr, Namespace: p.model.GetNamespace(), State: state, CheckedAt: at}
+		if state == model.HealthAvailable {
+			pt.ObservedAt, pt.Total, pt.Faults, pt.Source = at, 8, faults, "informer cache"
+		}
+		p.PulseChanged(pt)
+	}
+	observe(client.PodGVR, now.Add(-10*time.Second), model.HealthAvailable, 1)
+	observe(client.PodGVR, now, model.HealthAvailable, 3)
+	observe(client.DpGVR, now, model.HealthDenied, 0)
+	observe(client.PvcGVR, now, model.HealthAvailable, 4)
+	observe(client.PvcGVR, now, model.HealthUnavailable, 0)
+	for _, w := range []int{80, 120} {
+		frame := drawnText(t, p, w, 21)
+		require.Contains(t, frame, "Faults 3   Kinds 1")
+		require.Contains(t, frame, "+2")
+		require.Contains(t, frame, "! denied")
+		require.Contains(t, frame, "1 stale")
+		require.NotContains(t, frame, "█")
+	}
+	for _, step := range []struct {
+		key  tcell.Key
+		want *client.GVR
+	}{
+		{tcell.KeyF3, client.DpGVR}, {tcell.KeyF3, client.PvcGVR}, {tcell.KeyF3, client.PodGVR}, {tcell.KeyF5, client.PvcGVR},
+	} {
+		p.keyboard(tcell.NewEventKey(step.key, 0, tcell.ModNone))
+		require.Same(t, step.want, p.chartGVRs[p.selectedIndex])
+		require.Same(t, p.charts[step.want], p.app.GetFocus())
+	}
+	require.Len(t, p.history[client.PvcGVR].values, 1)
+	observe(client.PvcGVR, now.Add(time.Second), model.HealthAvailable, 1)
+	require.Empty(t, p.history[client.PvcGVR].change(), "no inferred improvement across a failed read")
+	p.rebindSession(p.model.GetNamespace())
+	require.Empty(t, p.history)
+	require.Equal(t, model.HealthStale, p.healthPoints[client.PodGVR].State)
+}
+
+func TestPulseTrendBoundedAndMouseSelection(t *testing.T) {
+	p := pulseLayoutFixture(t)
+	now := time.Now()
+	for i := range 2 * pulseHistoryLimit {
+		p.observe(client.PodGVR, now.Add(time.Duration(i)*time.Second), int64(i))
+	}
+	p.observe(client.PodGVR, now, 90)
+	trend := p.history[client.PodGVR]
+	require.Len(t, trend.values, pulseHistoryLimit)
+	require.Equal(t, "+1", trend.change())
+	require.Len(t, trend.spark(6, true), 6)
+	drawnText(t, p, 80, 21)
+	handled, _ := p.MouseHandler()(tview.MouseLeftClick, tcell.NewEventMouse(5, 3, tcell.Button1, tcell.ModNone), nil)
+	require.True(t, handled)
+	require.Equal(t, 0, p.selectedIndex)
+	require.Same(t, p.charts[p.chartGVRs[0]], p.app.GetFocus())
+}
+
+func TestPulseWideChartSwitchAndMetricGap(t *testing.T) {
+	p := pulseLayoutFixture(t)
+	p.app.Config.K9s.UI.NoIcons = false
+	now := time.Now()
+	frame := drawnText(t, p, 120, 26)
+	require.Contains(t, frame, "METRICS")
+	p.keyboard(tcell.NewEventKey(tcell.KeyRune, 'c', tcell.ModNone))
+	require.True(t, p.showChart)
+	require.NotContains(t, drawnText(t, p, 120, 26), "METRICS")
+	p.selectChart(len(p.chartGVRs) - 2)
+	point := dao.Point{Time: now, Sample: client.NewMetricSample(client.ClusterMetrics{}, now, client.PodMetricsSource, now)}
+	point.Value.CurrentCPU = 870
+	point.Value.CurrentMEM = 400
+	p.SeriesChanged(dao.TimeSeries{point, point})
+	require.Len(t, p.history[client.CpuGVR].values, 1)
+	require.Contains(t, drawnText(t, p, 120, 26), "870m")
+	point.Sample = client.MetricFailure(point.Sample, client.MetricsDenied, client.PodMetricsSource, "denied")
+	p.SeriesChanged(dao.TimeSeries{point})
+	require.Len(t, p.history[client.CpuGVR].values, 1)
+	frame = drawnText(t, p, 120, 26)
+	require.Contains(t, frame, "870m (stale: denied)")
+	require.Contains(t, frame, "METRICS")
 }

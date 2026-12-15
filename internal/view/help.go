@@ -36,6 +36,7 @@ type Help struct {
 	hints           HelpFunc
 	maxKey, maxDesc int
 	width           int
+	sections        []int
 	extras          map[string]string
 }
 
@@ -102,11 +103,43 @@ func (h *Help) StylesChanged(s *config.Styles) {
 func (h *Help) bindKeys() {
 	h.Actions().Delete(ui.KeySpace, tcell.KeyCtrlSpace, tcell.KeyCtrlS, ui.KeySlash)
 	h.Actions().Bulk(ui.KeyMap{
-		tcell.KeyEscape: ui.NewKeyAction("Back", h.app.PrevCmd, true),
-		ui.KeyQ:         ui.NewKeyAction("Back", h.app.PrevCmd, false),
-		ui.KeyHelp:      ui.NewKeyAction("Back", h.app.PrevCmd, false),
-		tcell.KeyEnter:  ui.NewKeyAction("Back", h.app.PrevCmd, false),
+		tcell.KeyTab:     ui.NewKeyAction("Next help section", h.jumpSection, true),
+		tcell.KeyBacktab: ui.NewKeyAction("Previous help section", h.jumpSection, true),
+		tcell.KeyEscape:  ui.NewKeyAction("Back", h.app.PrevCmd, true),
+		ui.KeyQ:          ui.NewKeyAction("Back", h.app.PrevCmd, false),
+		ui.KeyHelp:       ui.NewKeyAction("Back", h.app.PrevCmd, false),
+		tcell.KeyEnter:   ui.NewKeyAction("Back", h.app.PrevCmd, false),
 	})
+}
+
+func (*Help) CompactWorkspace() bool { return true }
+
+func (h *Help) jumpSection(e *tcell.EventKey) *tcell.EventKey {
+	if len(h.sections) == 0 {
+		return nil
+	}
+	row, _ := h.GetOffset()
+	_, _, _, height := h.GetInnerRect()
+	last := max(0, h.GetRowCount()-height)
+	target := 0
+	if e.Key() == tcell.KeyBacktab {
+		target = last
+		for i := len(h.sections) - 1; i >= 0; i-- {
+			if h.sections[i] < row {
+				target = h.sections[i]
+				break
+			}
+		}
+	} else if row < last {
+		for _, section := range h.sections {
+			if section > row {
+				target = min(section, last)
+				break
+			}
+		}
+	}
+	h.SetOffset(target, 0)
+	return nil
 }
 
 // build keeps a key and its action together in one scrollable list. Long
@@ -115,6 +148,7 @@ func (h *Help) bindKeys() {
 // invented: the owned action snapshot supplies the current mode's bindings.
 func (h *Help) build() {
 	h.Clear()
+	h.sections = h.sections[:0]
 	width := h.width
 	if width <= 0 {
 		width = 160
@@ -140,6 +174,7 @@ func (h *Help) build() {
 		row = h.addHelpSection(row+1, "HOTKEYS", hints)
 	}
 	h.addHelpSection(row+1, "HELP CONTROLS", model.MenuHints{
+		{Mnemonic: "Tab/Shift-Tab", Description: "Jump between help sections"},
 		{Mnemonic: "up/down", Description: "Scroll help"},
 		{Mnemonic: "PgUp/PgDn", Description: "Page through all actions and reasons"},
 		{Mnemonic: "esc", Description: "Return to retained view"},
@@ -150,6 +185,7 @@ func (h *Help) build() {
 }
 
 func (h *Help) addHelpSection(row int, title string, hints model.MenuHints) int {
+	h.sections = append(h.sections, row)
 	h.SetCell(row, 0, h.titleCell(title).SetReference("heading"))
 	h.SetCell(row, 1, tview.NewTableCell(""))
 	row++
@@ -179,6 +215,14 @@ func (h *Help) Draw(screen tcell.Screen) {
 		h.width = width
 		h.build()
 		h.SetOffset(row, col)
+	}
+	row, _ := h.GetOffset()
+	_, _, _, height := h.GetInnerRect()
+	total := h.GetRowCount()
+	if width >= 62 {
+		h.SetTitle(fmt.Sprintf(helpTitleFmt, fmt.Sprintf("Help   %d–%d / %d   Tab sections   PgUp/PgDn scroll   Esc back", min(row+1, total), min(row+height, total), total)))
+	} else {
+		h.SetTitle(fmt.Sprintf(helpTitleFmt, "Help   Tab sections   Esc back"))
 	}
 	h.Table.Draw(screen)
 }

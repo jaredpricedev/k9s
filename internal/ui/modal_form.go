@@ -189,7 +189,13 @@ func (m *ModalForm) drawSizeNotice(screen tcell.Screen, columns, rows int) {
 func (m *ModalForm) drawGuidance(screen tcell.Screen, x, y, width, height int) (int, bool) {
 	lines := tview.WordWrap(m.text, max(1, width))
 	// Reserve controls before guidance; PgUp/PgDn reaches the complete text.
-	messageRows := min(len(lines), max(0, min(3, height-5)))
+	limit := 3
+	if m.form.GetFormItemCount() == 0 {
+		// Confirmation-only dialogs can use the field area for target names,
+		// context and hidden-mark warnings without moving the buttons.
+		limit = height - 5
+	}
+	messageRows := min(len(lines), max(0, min(limit, height-5)))
 	m.textOffset = min(m.textOffset, max(0, len(lines)-messageRows))
 	for row := range messageRows {
 		tview.Print(screen, lines[m.textOffset+row], x, y+row, width, tview.AlignLeft, m.colors.FgColor.Color())

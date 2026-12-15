@@ -43,6 +43,14 @@ const (
 func (p *PortForwarder) forwardCapturedTransport(setup, lifetime context.Context, cfg *rest.Config, endpoint *url.URL,
 	tunnel port.PortTunnel, getAllowed, createAllowed bool,
 ) (*portforward.PortForwarder, error) {
+	dialer, err := newCapturedForwardDialer(setup, lifetime, cfg, endpoint, getAllowed, createAllowed)
+	if err != nil {
+		return nil, err
+	}
+	return portforward.NewOnAddresses(dialer, []string{tunnel.Address}, []string{tunnel.PortMap()}, p.stopChan, p.readyChan, p.Out, p.ErrOut)
+}
+
+func newCapturedForwardDialer(setup, lifetime context.Context, cfg *rest.Config, endpoint *url.URL, getAllowed, createAllowed bool) (*capturedForwardDialer, error) {
 	websockets := getAllowed && !cmdutil.PortForwardWebsockets.IsDisabled()
 	if !websockets && !createAllowed {
 		return nil, fmt.Errorf("%w: websocket endpoint access is required with get-only permission", ErrForwardEndpointDenied)
@@ -72,7 +80,7 @@ func (p *PortForwarder) forwardCapturedTransport(setup, lifetime context.Context
 	}
 	dialer := &capturedForwardDialer{setup: setup, lifetime: lifetime, conf: conf, tls: tlsConfig,
 		endpoint: *endpoint, sockets: &forwardSocketBook{dial: dial}, proxier: proxier, websocket: websockets, spdy: createAllowed}
-	return portforward.NewOnAddresses(dialer, []string{tunnel.Address}, []string{tunnel.PortMap()}, p.stopChan, p.readyChan, p.Out, p.ErrOut)
+	return dialer, nil
 }
 
 type capturedForwardDialer struct {

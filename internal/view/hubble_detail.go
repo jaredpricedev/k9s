@@ -40,7 +40,7 @@ func (w *HubbleView) hubbleDetail(e *hubble.Event) string {
 	}
 	verdictColor := p.warning
 	switch e.Verdict {
-	case "DROPPED", "ERROR":
+	case hubbleDropped, hubbleError:
 		verdictColor = p.failure
 	case hubbleForwarded:
 		verdictColor = p.value
@@ -58,7 +58,7 @@ func (w *HubbleView) hubbleDetail(e *hubble.Event) string {
 	b.WriteString("\n" + section("ENDPOINTS"))
 	b.WriteString(field("Source [1]", e.Source.String()))
 	b.WriteString(field("Destination [2]", e.Destination.String()))
-	b.WriteString(field("Transport", fmt.Sprintf("%s  %d → %d", e.Protocol, e.SourcePort, e.DestinationPort)))
+	b.WriteString(field("Transport", fmt.Sprintf("%s  %d -> %d", e.Protocol, e.SourcePort, e.DestinationPort)))
 	b.WriteString("\n" + section("OBSERVATION"))
 	b.WriteString(field("Event / origin", fmt.Sprintf("%d / %s", e.ID, e.Origin)))
 	b.WriteString(field("Timestamp", e.Time.Format(time.RFC3339Nano)))
@@ -88,24 +88,44 @@ func (w *HubbleView) renderHubbleStatus(st *hubble.Status, state, coverage, loss
 	if st.Lost > 0 {
 		lossColor = p.warning
 	}
+	_, _, width, _ := w.GetInnerRect()
 	shortcuts := "Enter inspect | s freeze/resume | / filter | 1/2 pod | r reconnect | ? help | Esc back"
+	hints := w.flowHints(width)
+	if hints != "" {
+		shortcuts = hints + " | / filter | ? help"
+	}
 	if w.statusOnly {
-		shortcuts = "r reconnect | ? help | Esc back"
+		shortcuts = "S full status | r reconnect | ? help | Esc back"
 	}
 	diagnostics := strings.TrimSpace(strings.Join([]string{st.Error, st.CoverageError, st.NodeEvent}, " "))
 	diagnosticColor := p.muted
 	if st.Error != "" || st.CoverageError != "" {
 		diagnosticColor = p.failure
 	}
+	description := diagnostics
+	if description == "" {
+		switch w.mode {
+		case hubblePeersMode:
+			description = "Counts cover retained events. Missing events cannot establish reachability."
+		case hubbleMapMode:
+			description = "Directed events by endpoint pair and destination port. Volume is relative to the busiest group."
+		}
+	}
+	filter := "Filter  all retained events"
+	if w.expression != "" {
+		filter = "Filter  " + w.expression
+	}
+	if w.notice != "" {
+		filter = "  |  " + filter
+	}
 	w.statusFull = detailStyled(stateColor, "b", state) + detailStyled(p.muted, "", " | node coverage: "+coverage) +
 		detailStyled(p.muted, "", fmt.Sprintf(" | retained observed events: %d", len(w.displayed))) + "\n" +
 		detailStyled(lossColor, "", "Reported loss: "+loss) + detailStyled(p.muted, "", fmt.Sprintf(" | local evictions: %d | L7 redacted", evicted)) + "\n" +
-		detailStyled(diagnosticColor, "", diagnostics) + "\n" +
-		detailStyled(p.muted, "", w.notice) + detailStyled(p.key, "", " | filter: "+w.expression) + "\n" +
-		detailStyled(p.muted, "", "S full status | "+shortcuts)
+		detailStyled(diagnosticColor, "", description) + "\n" +
+		detailStyled(p.muted, "", w.notice) + detailStyled(p.key, "", filter) + "\n" +
+		detailStyled(p.key, "", shortcuts)
 	text := w.statusFull
-	_, _, width, _ := w.GetInnerRect()
-	if width >= 40 && width < 110 {
+	if width >= ui.MinTaskWidth-2 && width < 110 {
 		stateLabel := strings.ToUpper(st.Phase)
 		if w.frozen {
 			stateLabel = "FROZEN"
@@ -114,26 +134,42 @@ func (w *HubbleView) renderHubbleStatus(st *hubble.Status, state, coverage, loss
 		if st.CoverageKnown {
 			shortCoverage = fmt.Sprintf("%d/%d", st.Connected, st.Connected+st.Unavailable)
 		}
-		lossLabel := loss
+		lossLabel := strings.SplitN(loss, " (", 2)[0]
 		if w.statusOnly {
 			lossLabel = "unobserved"
 		}
 		first := fmt.Sprintf("%s · coverage:%s", ui.Truncate(stateLabel, 22), shortCoverage)
 		second := fmt.Sprintf("Loss:%s evict:%d · L7 redacted", ui.Truncate(lossLabel, 12), evicted)
-		third := "S status · Enter detail · Esc back"
-		if diagnostics != "" {
-			third = "S status · " + ui.Truncate(diagnostics, max(1, width-11))
-		}
-		if st.Error != "" || st.Phase == "not connected" {
-			third = "r reconnect · S error/status"
-		}
+		third := w.compactHubbleHint(st, diagnostics, width)
 		text = detailStyled(stateColor, "b", first) + "\n" + detailStyled(lossColor, "", second) + "\n" + detailStyled(p.key, "", third)
-		w.ResizeItem(w.status, 3, 0)
+		if hints != "" {
+			text += "\n" + detailStyled(p.key, "", hints)
+			w.ResizeItem(w.status, 4, 0)
+		} else {
+			w.ResizeItem(w.status, 3, 0)
+		}
 	} else {
 		w.ResizeItem(w.status, 5, 0)
 	}
 	if w.status.GetText(false) != text {
 		w.status.SetText(text)
+	}
+}
+
+func (w *HubbleView) compactHubbleHint(st *hubble.Status, diagnostics string, width int) string {
+	switch {
+	case st.Error != "" || st.Phase == "not connected":
+		return "r reconnect · S error/status"
+	case diagnostics != "":
+		return "S status · " + ui.Truncate(diagnostics, max(1, width-11))
+	case w.expression != "":
+		return "Filter  " + w.expression
+	case w.mode == hubbleMapMode || w.mode == hubblePeersMode:
+		return "Enter events | / filter | ? help"
+	case w.mode == hubbleConversationMode:
+		return "1/2 reported Pod | / filter | ? help"
+	default:
+		return "S status · Enter detail · Esc back"
 	}
 }
 

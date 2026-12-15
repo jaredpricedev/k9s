@@ -22,6 +22,7 @@ const gitopsTitle = "GitOps review"
 
 type gitopsView struct {
 	*Details
+	navigator                       *reviewNavigator
 	target                          SelectedResourceTarget
 	request                         gitops.Request
 	snapshot                        *gitops.Snapshot
@@ -114,7 +115,9 @@ func (v *gitopsView) Init(ctx context.Context) error {
 	v.identityBar = tview.NewTextView().SetDynamicColors(true).SetWrap(false)
 	v.tabsBar = tview.NewTextView().SetDynamicColors(true).SetWrap(false)
 	v.footer = tview.NewTextView().SetDynamicColors(true).SetWrap(false)
-	v.Flex.Clear().SetDirection(tview.FlexRow).AddItem(v.identityBar, 3, 0, false).AddItem(v.tabsBar, 1, 0, false).AddItem(v.text, 0, 1, true).AddItem(v.footer, 1, 0, false)
+	v.navigator = newReviewNavigator(v.Details, gitops.Tabs, &v.activeTab, v.selectTab, v.reviewStats)
+	v.Flex.Clear().SetDirection(tview.FlexRow).AddItem(v.identityBar, 3, 0, false).
+		AddItem(v.tabsBar, 1, 0, false).AddItem(v.navigator, 0, 1, true).AddItem(v.footer, 1, 0, false)
 	for index, key := range []tcell.Key{ui.Key1, ui.Key2, ui.Key3, ui.Key4} {
 		tab := index
 		v.actions.Add(key, ui.NewKeyAction(gitops.Tabs[index], func(event *tcell.EventKey) *tcell.EventKey {
@@ -177,6 +180,7 @@ func (v *gitopsView) Draw(screen tcell.Screen) {
 		return
 	}
 	_, _, width, height := v.GetInnerRect()
+	width = v.navigator.contentWidth(width, height)
 	if width != v.width || height != v.height {
 		v.width, v.height = width, height
 		v.render()
@@ -325,13 +329,8 @@ func (v *gitopsView) renderChrome() {
 	if !v.destinationCurrent() {
 		state = retainedDestinationChanged
 	}
-	lines := []string{identity, source, state}
-	for index, line := range lines {
-		line = strings.NewReplacer("\n", " ", "\t", " ").Replace(logstream.SafeText(line))
-		lines[index] = tview.Escape(ui.Truncate(line, width))
-	}
-	v.identityBar.SetText(strings.Join(lines, "\n"))
-	v.tabsBar.SetText(ui.TaskTabs(gitops.Tabs, v.activeTab, width))
+	v.identityBar.SetText(reviewIdentity(v.app, identity, source, state, width))
+	v.tabsBar.SetText(releaseTabs(v.app, gitops.Tabs, v.activeTab, width))
 	footer := "Tab next · r refresh · / search · Esc back"
 	if width < 48 {
 		footer = "Tab · r refresh · / search · Esc back"

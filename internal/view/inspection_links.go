@@ -9,7 +9,6 @@ import (
 	"github.com/derailed/k9s/internal/certmanager"
 	"github.com/derailed/k9s/internal/client"
 	"github.com/derailed/k9s/internal/dao"
-	"github.com/derailed/tview"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/runtime"
@@ -78,29 +77,19 @@ func (d *inspectionDetails) openRelated() {
 				d.app.Flash().Err(err)
 				return
 			}
-			p.SetTitle(" Related resources | Enter jump | Esc back ")
-			for _, item := range refs {
-				text := item.notice
-				if text == "" {
-					text = item.ref.Kind + " " + client.FQN(item.ref.Namespace, item.ref.Name)
-					if item.reason != "" {
-						text += " | " + item.reason
-					}
-					if item.uid != "" {
-						text += " | UID " + string(item.uid)
-					} else {
-						text += " | UID unknown (name reference)"
-					}
-				}
-				p.AddItem(tview.Escape(text), "", 0, nil)
+			source := target.Path()
+			if target.GVR != nil {
+				source = target.GVR.R() + "  " + source
 			}
+			p.setRelationships(d.app.Styles, source, refs)
 			p.SetSelectedFunc(func(i int, _, _ string, _ rune) {
-				if i < 0 || i >= len(refs) {
+				p.cancelJump()
+				item := p.refAt(i)
+				if item == nil {
 					return
 				}
-				item := refs[i]
 				if item.notice != "" {
-					d.app.Flash().Info(item.notice)
+					d.app.Flash().Info(relationshipText(item.notice))
 					return
 				}
 				if contextName != d.app.Config.ActiveContextName() {
@@ -126,6 +115,7 @@ func (d *inspectionDetails) openRelated() {
 				if !namespaced {
 					target.Namespace = ""
 				}
+				p.outline.pendingRow = i
 				d.followRelated(p, target, command, client.FQN(ns, item.ref.Name))
 			})
 		})
@@ -136,6 +126,7 @@ func (d *inspectionDetails) openRelated() {
 // the picker cancels it, and a delayed reply cannot navigate a different page.
 type relatedPicker struct {
 	*Picker
+	outline    *relationshipMap
 	cancel     context.CancelFunc
 	generation uint64
 	namespace  string

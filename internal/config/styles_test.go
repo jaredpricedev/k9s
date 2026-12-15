@@ -17,9 +17,9 @@ import (
 func TestNewStyle(t *testing.T) {
 	s := config.NewStyles()
 
-	assert.Equal(t, config.Color("#0b0e11"), s.K9s.Body.BgColor)
-	assert.Equal(t, config.Color("#e1e7e3"), s.K9s.Body.FgColor)
-	assert.Equal(t, config.Color("#e1e7e3"), s.K9s.Frame.Status.NewColor)
+	assert.Equal(t, config.Color("#0b0e1c"), s.K9s.Body.BgColor)
+	assert.Equal(t, config.Color("#e8edff"), s.K9s.Body.FgColor)
+	assert.Equal(t, config.Color("#e8edff"), s.K9s.Frame.Status.NewColor)
 }
 
 func TestColor(t *testing.T) {
@@ -78,12 +78,12 @@ Invalid type. Expected: object, given: array`,
 			if err != nil {
 				assert.Equal(t, u.err, err.Error())
 			}
-			assert.Equal(t, "#e1e7e3", s.Body().FgColor.String())
-			assert.Equal(t, "#0b0e11", s.Body().BgColor.String())
-			assert.Equal(t, "#0b0e11", s.Table().BgColor.String())
-			assert.Equal(t, config.NewColor("#e1e7e3").Color(), s.FgColor())
-			assert.Equal(t, config.NewColor("#0b0e11").Color(), s.BgColor())
-			assert.Equal(t, config.NewColor("#0b0e11").Color(), tview.Styles.PrimitiveBackgroundColor)
+			assert.Equal(t, "#e8edff", s.Body().FgColor.String())
+			assert.Equal(t, "#0b0e1c", s.Body().BgColor.String())
+			assert.Equal(t, "#0b0e1c", s.Table().BgColor.String())
+			assert.Equal(t, config.NewColor("#e8edff").Color(), s.FgColor())
+			assert.Equal(t, config.NewColor("#0b0e1c").Color(), s.BgColor())
+			assert.Equal(t, config.NewColor("#0b0e1c").Color(), tview.Styles.PrimitiveBackgroundColor)
 		})
 	}
 }

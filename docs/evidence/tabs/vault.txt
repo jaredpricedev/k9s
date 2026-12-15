@@ -1,0 +1,30 @@
+▟▟▟ k9+   [RW] ● CONNECTED  │  ctx:default ns:vault-rehearsal                              CPU 1%  MEM 18%  F2:destination
+  f2  Full target   esc  Cancel / back
+  VAULT     Unseal runbook                                      01  REVIEW     02  SHARES     03  RUNNING    04  RESULTS
+ default   /   vault-rehearsal/vault
+ TLS   vault.vault-rehearsal.svc:8200
+ 3 Pods   3 open   0 sealed   0 blocked   3 of 5 shares
+
+   POD             STATUS        SHARES       DETAIL                                     ▀▀▀▀▀▀▀▀▀▀▀
+┃  vault-0         Skipped       -            Already unsealed                          ▀▀▀▀▀▀▀▀▀▀▀▀▀  UNSEALED
+┃                                                                                      ▀▀▀▀       ▀▀▀▀ 3 of 3 Pods
+                                                                                       ▀▀▀  100%   ▀▀▀
+┃  vault-1         Skipped       -            Already unsealed                         ▀▀▀▀       ▀▀▀▀ THRESHOLD
+┃                                                                                       ▀▀▀▀▀▀▀▀▀▀▀▀▀  3 of 5 shares
+                                                                                         ▀▀▀▀▀▀▀▀▀▀▀
+┃  vault-2         Skipped       -            Already unsealed
+┃                                                                                       TARGET
+                                                                                        hashicorp/vault:1.20.4
+
+                                                                                        UNSEAL POLICY
+                                                                                        One Pod at a time
+                                                                                        Verify before continuing
+                                                                                        Stop on the first error
+
+                                                                                        No shell or saved keys
+                                                                                        No resets or automatic retries
+
+
+ No eligible sealed Pods. No shares needed.
+ ^R Recheck   ^T TLS/HTTP   Esc Back
+  <statefulset>   <vault unseal>

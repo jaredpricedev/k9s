@@ -1,0 +1,42 @@
+ k9+   [RO] CONNECTED ctx:default ns:storefront                                                                        CPU 1%  MEM 13%  F2:destination
+  enter  View   d  Describe   /  Filter Mode   l  Logs   esc  Filter Reset                                                 ctrl+o  Actions   ?  Help
+ POD BOARD   pods(storefront)[19]                                       ──────────┃────┃──┃  3 flagged    INSPECTOR
+                                                                                                          storefront/payment-worker-774c8d65d7-lv5pf
+  16/19 ready              7 restarts                17m CPU                  76Mi memory
+  3 flagged                1 affected                17/19 sampled            17/19 sampled               status       CrashLoopBackOff
+  ━━━━━━━━━━━━━━━━━━────   ━──────────────────────   ━━━━━━━━━━━━━━━━━━━───   ━━━━━━━━━━━━━━━━━━━━───     ready        0/1
+                                                                                                          restarts     7
+ PLACEMENT           PODS   ! flagged                                   READY   FLAGS     CPU      MEM    age          12m
+ > cplane-01         ■ ■ ■ ■ ■ ■ ! ■ !                                    7/9       2      8m     35Mi    ip           10.42.0.15
+   node-01           ■ ■ ■ ■                                              4/4       0      4m     14Mi    node         cplane-01
+   node-02           ■ ■ ■ ■ ■                                            5/5       0      5m     27Mi    qos          Burstable
+   Unassigned        !                                                    0/1       1     n/a      n/a    cpu          n/a
+                                                                                                          mem          n/a
+    NAME↑                            PF READY STATUS            RESTARTS CPU MEM NODE      AGE            account      default
+    account-api-77cd7bb796-jg8rm     ●  1/1   Running                  0   1   6 cplane-01 5m37s
+    account-api-77cd7bb796-xbvj4     ●  1/1   Running                  0   1   6 node-02   5m35s          FLAGGED
+    cart-api-657b4fdc57-9bx9b        ●  1/1   Running                  0   1   3 node-01   5m35s          container ready check failed: 0 of 1
+    cart-api-657b4fdc57-76ll5        ●  1/1   Running                  0   1   3 cplane-01 5m37s
+    catalog-6dd546898f-68gch         ●  1/1   Running                  0   1   2 node-02   5m35s          INVESTIGATE
+    catalog-6dd546898f-kzgzr         ●  1/1   Running                  0   1   2 cplane-01 5m37s          :troubleshoot   Last termination
+    catalog-6dd546898f-xs52m         ●  1/1   Running                  0   1   2 node-01   5m33s          d   Describe
+    checkout-api-75c8449f9f-ngvpn    ●  1/1   Running                  0   1   7 node-01   5m34s          l   Logs
+    checkout-api-75c8449f9f-pgcv8    ●  1/1   Running                  0   1   7 cplane-01 5m36s          y   YAML
+    checkout-api-75c8449f9f-wg7sb    ●  1/1   Running                  0   1   7 node-02   5m32s
+    fulfillment-7d767688bd-jn2sj     ●  0/1   Pending                  0 n/a n/a n/a       5m36s          RECENT CHANGES
+    gateway-5674d6cbd-h44rp          ●  1/1   Running                  0   1   2 cplane-01 5m36s          01:07:03  payment-worker-774c8d65d7-lv5pf
+    gateway-5674d6cbd-hzd8x          ●  1/1   Running                  0   1   2 node-01   5m28s            Error → CrashLoopBackOff
+    orders-api-79f4dd8664-fcm87      ●  1/1   Running                  0   1   5 cplane-01 5m36s
+    orders-api-79f4dd8664-lnn5q      ●  1/1   Running                  0   1   5 node-02   5m35s
+  > payment-worker-774c8d65d7-lv5pf  ●  0/1   CrashLoopBackOff         7 n/a n/a cplane-01 12m
+    payments-api-6946f55d7d-b8bjv    ●  1/1   Running                  0   1   7 node-02   5m34s
+    payments-api-6946f55d7d-ttcrd    ●  1/1   Running                  0   1   7 cplane-01 5m36s
+    recommendations-75475ff7bd-t2mtm ●  0/1   Running                  0   1   3 cplane-01 5m36s
+
+
+
+
+
+
+  F6 Table   F7 Next node   F3 Next fault   F4 Hide inspector   F5 Previous   Ctrl-Z Faults    16 / 19
+  <pod>     F1 Resources   : Command   [ ] History   - Last view   Ctrl-E Header   Ctrl-G Path

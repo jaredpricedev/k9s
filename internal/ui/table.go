@@ -74,6 +74,7 @@ type Table struct {
 	layoutWidth        int
 	columnWidths       map[string]int
 	presentation       tablePresentation
+	explorer           explorer
 }
 
 // NewTable returns a new table view.
@@ -418,8 +419,12 @@ func (t *Table) Filter(text string) {
 		t.TouchFilterDraft()
 	}
 	cdata, data := t.filterModel(text)
-	if t.FilterError() == nil && !t.sameFilterRows(cdata) {
-		t.UpdateUI(t.doUpdate(cdata), data)
+	if t.FilterError() == nil {
+		if !t.sameFilterRows(cdata) {
+			t.UpdateUI(t.doUpdate(cdata), data)
+		} else if b := t.explorer.board; b != nil && b.scope.filter != t.CommittedFilter() {
+			t.observePods()
+		}
 	}
 	t.UpdateTitle()
 }
@@ -630,15 +635,24 @@ func (t *Table) UpdateUI(cdata, data *model1.TableData) {
 		c := t.GetCell(0, col)
 		c.SetBackgroundColor(bg)
 		c.SetTextColor(fg)
+		if t.explorer.enabled && col == 0 {
+			c.SetText("  " + c.Text)
+		}
 		col++
 	}
 	cdata.Sort(t.getSortCol())
+	check, checked := cdata.Header().IndexOf("VALID", true)
+	t.explorer.hasChecks = t.explorer.enabled && checked
+	t.explorer.faults = t.explorer.faults[:0]
 
 	cdata.RowsRange(func(row int, re model1.RowEvent) bool {
 		ore, ok := data.FindRow(re.Row.ID)
 		if !ok {
 			slog.Error("Unable to find original row event", slogs.RowID, re.Row.ID)
 			return true
+		}
+		if t.explorer.hasChecks && check < len(re.Row.Fields) && re.Row.Fields[check] != "" {
+			t.explorer.faults = append(t.explorer.faults, row+1)
 		}
 		t.buildRow(row+1, re, ore, cdata.Header(), pads)
 		if selectedID != "" && re.Row.ID == selectedID {
@@ -658,6 +672,7 @@ func (t *Table) UpdateUI(cdata, data *model1.TableData) {
 		t.SelectRow(0, 0, true)
 	}
 	t.renderedFilter = cdata
+	t.observePods()
 	t.UpdateTitle()
 }
 
@@ -738,13 +753,13 @@ func (t *Table) buildRow(r int, re, ore model1.RowEvent, h model1.Header, pads M
 		cell.SetTextColor(cellColor)
 		if width := t.columnWidths[h[c].Name]; width > 0 {
 			cell.SetMaxWidth(width).SetExpansion(0)
-			if h[c].Name == "NAME" || h[c].Name == "NAMESPACE" || h[c].Name == "NODE" {
+			if h[c].Name == "NAME" || h[c].Name == "NAMESPACE" || h[c].Name == tableNodeColumn {
 				// Draw reserves two cells for the selection/mark marker. Keep
 				// the elision visible rather than clipping it behind the marker.
 				if col == 0 && t.semanticSelection {
 					width = max(1, width-2)
 				}
-				cell.SetText(escapeTableField(Truncate(original, width)))
+				cell.SetText(escapeTableField(fitResourceName(original, width)))
 			}
 		}
 		if col == 0 {
@@ -971,7 +986,7 @@ func (t *Table) styleTitle() string {
 	if buff != "" {
 		title += SkinTitle(fmt.Sprintf(SearchFmt, tview.Escape(buff)), &styles)
 	}
-	if status := t.FilterStatusText(); status != "" {
+	if status := t.FilterStatusText(); status != "" && !(t.explorer.enabled && rc == 0 && t.FilterError() == nil && buff == "") {
 		title += " " + tview.Escape(status) + " "
 	}
 	return title

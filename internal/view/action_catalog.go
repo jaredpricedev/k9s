@@ -84,6 +84,7 @@ func actionCatalog(owner actionOwner, app *App) []ui.ActionDescriptor {
 	if _, ok := owner.(ResourceViewer); ok || target.Err() == nil {
 		for _, item := range []struct{ id, label, command string }{
 			{"resource.troubleshoot", "Troubleshoot snapshot", troubleshootCommand},
+			{"resource.timeline", "Incident timeline", timelineCommand},
 			{"resource.tls", "TLS certificate inspection", tlsCommand},
 		} {
 			command := item.command
@@ -103,6 +104,10 @@ func actionCatalog(owner actionOwner, app *App) []ui.ActionDescriptor {
 			Handler: func(*tcell.EventKey) *tcell.EventKey { app.openResourceComparison(target); return nil },
 		})
 	}
+	result = append(result, ui.ActionDescriptor{
+		ID: "resource.vault-unseal", Label: "Unseal Vault Pods", Category: ui.ActionChange, Shortcut: ":" + vaultCommand, Discoverable: true,
+		RequiresSelection: true, UnavailableReason: vaultAvailability(&target, app), Handler: func(*tcell.EventKey) *tcell.EventKey { app.openVault(&target); return nil },
+	})
 	result = append(result, investigationActions(owner, app)...)
 	result = append(result, changeReviewActions(owner, app)...)
 	result = append(result, jobReviewActions(owner, app)...)
@@ -262,7 +267,9 @@ func workspaceActions(app *App) []ui.ActionDescriptor {
 
 func actionCatalogHints(owner actionOwner, app *App) model.MenuHints {
 	var hints model.MenuHints
-	for _, item := range actionCatalog(owner, app) {
+	catalog := actionCatalog(owner, app)
+	for i := range catalog {
+		item := &catalog[i]
 		if !item.Discoverable {
 			continue
 		}
@@ -280,6 +287,22 @@ func actionCatalogHints(owner actionOwner, app *App) model.MenuHints {
 }
 
 func (a *App) actionsCmd(event *tcell.EventKey) *tcell.EventKey {
+	return a.openPalette(event, false)
+}
+
+func (a *App) openPalette(event *tcell.EventKey, resources bool) *tcell.EventKey {
+	mode := paletteActions
+	if resources {
+		mode = paletteResources
+	}
+	return a.showPicker(event, mode)
+}
+
+func (a *App) workflowsCmd(event *tcell.EventKey) *tcell.EventKey {
+	return a.showPicker(event, paletteWorkflows)
+}
+
+func (a *App) showPicker(event *tcell.EventKey, mode paletteMode) *tcell.EventKey {
 	if event != nil && a.Prompt().InCmdMode() {
 		return event
 	}
@@ -291,8 +314,17 @@ func (a *App) actionsCmd(event *tcell.EventKey) *tcell.EventKey {
 		a.Flash().Err(fmt.Errorf("Actions are unavailable in this view"))
 		return nil
 	}
-	p := &actionPalette{Picker: NewPicker(), owner: owner, app: a, target: actionTarget(owner, a.Config.ActiveContextName())}
-	p.path = p.target.Path()
+	p := &actionPalette{Picker: NewPicker(), owner: owner, app: a,
+		resources: mode == paletteResources || mode == paletteNewTab, newTab: mode == paletteNewTab, workflows: mode == paletteWorkflows, tabs: paletteTabs}
+	if p.resources {
+		p.tabs = resourceTabs
+	} else {
+		if p.workflows {
+			p.tabs = workflowTabs
+		}
+		p.target = actionTarget(owner, a.Config.ActiveContextName())
+		p.path = p.target.Path()
+	}
 	ctx := context.WithValue(context.Background(), internal.KeyApp, a)
 	if err := p.Init(ctx); err != nil {
 		a.Flash().Err(err)
@@ -312,7 +344,9 @@ func (a *App) actionsCmd(event *tcell.EventKey) *tcell.EventKey {
 func sharedActionHelp(actions *ui.KeyActions, actionContext ui.ActionContext) string {
 	var text strings.Builder
 	category := ""
-	for _, item := range ui.DescribeActions(actions, actionContext) {
+	catalog := ui.DescribeActions(actions, actionContext)
+	for i := range catalog {
+		item := &catalog[i]
 		if !item.Discoverable {
 			continue
 		}

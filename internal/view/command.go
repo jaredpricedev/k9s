@@ -110,6 +110,7 @@ func (c *Command) suggestionAliases() []string {
 
 func (c *Command) updateSuggestionAliases() {
 	aliases := []string{
+		workflowsCommand, timelineCommand, vaultCommand,
 		operatorCommandToken, upgradeReadinessCommand, fleetCommandToken, backupCommandToken, historyCommand, providersCommand, capacityCommandToken,
 		"operations", "ops", configurationCommand, localSessionsCommand, "local-sessions", storageCommandToken, gitopsCommandToken,
 		jobReviewCommandToken, maintenanceCommandToken, accessCommandName, taskbookCommandName,
@@ -308,6 +309,12 @@ func (c *Command) defaultCmd(isRoot bool) error {
 
 func (c *Command) toolkitCmd(p *cmd.Interpreter) bool {
 	switch p.Cmd() {
+	case vaultCommand:
+		c.vaultRunbook(p.GetLine())
+	case timelineCommand:
+		c.investigationCommand(timelineCommand)
+	case workflowsCommand:
+		c.app.workflowsCmd(nil)
 	case accessCommandName:
 		c.accessCommand(p.GetLine())
 	case taskbookCommandName:

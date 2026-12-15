@@ -38,6 +38,7 @@ func networkReviewActions(owner actionOwner, app *App) []ui.ActionDescriptor {
 
 type networkReviewView struct {
 	*Details
+	navigator                       *reviewNavigator
 	target                          SelectedResourceTarget
 	connection                      client.Connection
 	scope                           networkpath.Scope
@@ -142,8 +143,9 @@ func (v *networkReviewView) Init(ctx context.Context) error {
 	v.identityBar = tview.NewTextView().SetDynamicColors(true).SetWrap(false)
 	v.tabsBar = tview.NewTextView().SetDynamicColors(true).SetWrap(false)
 	v.footer = tview.NewTextView().SetWrap(false)
+	v.navigator = newReviewNavigator(v.Details, networkpath.Tabs, &v.activeTab, v.selectTab, v.reviewStats)
 	v.Flex.Clear().SetDirection(tview.FlexRow).AddItem(v.identityBar, 3, 0, false).AddItem(v.tabsBar, 1, 0, false).
-		AddItem(v.text, 0, 1, true).AddItem(v.footer, 1, 0, false)
+		AddItem(v.navigator, 0, 1, true).AddItem(v.footer, 1, 0, false)
 	v.bindNetworkKeys()
 	v.bindExistingSessionsKey()
 	v.render()
@@ -239,6 +241,7 @@ func (v *networkReviewView) Draw(screen tcell.Screen) {
 		return
 	}
 	_, _, width, height := v.GetInnerRect()
+	width = v.navigator.contentWidth(width, height)
 	if width != v.width || height != v.height {
 		v.width, v.height = width, height
 		v.render()
@@ -418,8 +421,8 @@ func (v *networkReviewView) render() {
 	if v.activeTab == 7 {
 		scopeLabel = "Edge group: " + v.scope.Service.Namespace + " · no federation"
 	}
-	v.identityBar.SetText(tview.Escape(fmt.Sprintf("%s · Service %s\n%s\n%s", v.target.Context, v.target.Path(), status, scopeLabel)))
-	v.tabsBar.SetText(ui.TaskTabs(networkpath.Tabs, v.activeTab, width))
+	v.identityBar.SetText(reviewIdentity(v.app, v.target.Context+" · Service "+v.target.Path(), status, scopeLabel, width))
+	v.tabsBar.SetText(releaseTabs(v.app, networkpath.Tabs, v.activeTab, width))
 	v.footer.SetText("r refresh · h Hubble · v evidence · Enter inspect · ? help")
 	if width < 80 {
 		v.footer.SetText("r refresh · h flows · v evidence · ? help")

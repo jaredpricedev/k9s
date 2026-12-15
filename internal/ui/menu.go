@@ -35,6 +35,7 @@ type Menu struct {
 	width        int
 	naturalWidth int
 	compact      bool
+	exclusive    bool
 }
 
 // NewMenu returns a new menu.
@@ -58,21 +59,31 @@ func (m *Menu) StylesChanged(s *config.Styles) {
 
 // StackPushed notifies a component was added.
 func (m *Menu) StackPushed(c model.Component) {
-	m.HydrateMenu(c.Hints())
+	m.StackTop(c)
 }
 
 // StackPopped notifies a component was removed.
 func (m *Menu) StackPopped(_, top model.Component) {
 	if top != nil {
-		m.HydrateMenu(top.Hints())
+		m.StackTop(top)
 	} else {
+		m.exclusive = false
 		m.HydrateMenu(nil)
 	}
 }
 
 // StackTop notifies the top component.
 func (m *Menu) StackTop(t model.Component) {
+	mode, ok := t.(interface{ ExclusiveInput() bool })
+	m.exclusive = ok && mode.ExclusiveInput()
 	m.HydrateMenu(t.Hints())
+}
+
+// ShowModalHints hides shortcuts from the underlying resource until StackTop
+// restores the original menu on dismissal.
+func (m *Menu) ShowModalHints(hh model.MenuHints) {
+	m.exclusive = true
+	m.HydrateMenu(hh)
 }
 
 // HydrateMenu populate menu ui from hints.
@@ -130,6 +141,9 @@ func (m *Menu) SetCompact(compact bool) {
 func (m *Menu) buildCompact() {
 	p := m.styles.Semantic()
 	reserve := []model.MenuHint{{Mnemonic: "ctrl+o", Description: "Actions", Visible: true}, {Mnemonic: "?", Description: "Help", Visible: true}}
+	if m.exclusive {
+		reserve = nil
+	}
 	var primary model.MenuHints
 	for _, hint := range m.hints {
 		if hint.Priority > 0 {
@@ -142,24 +156,31 @@ func (m *Menu) buildCompact() {
 	if width == 0 {
 		width = 80
 	}
-	styles := m.styles.Frame()
-	styles.Menu.FgColor, styles.Menu.KeyColor = p.Text, p.Focus
+	keyColor, textColor := ReadableTag(p.Focus, p.Selected), ReadableTag(p.Text, p.Canvas)
+	item := func(h model.MenuHint) string {
+		key := keyConv(strings.ToLower(h.Mnemonic))
+		// A single upper-case shortcut means Shift, which must remain visible.
+		if len(h.Mnemonic) == 1 {
+			key = h.Mnemonic
+		}
+		return fmt.Sprintf(" [%s:%s:b] %s [%s:-:-] %s ", keyColor, p.Selected, tview.Escape(key), textColor, tview.Escape(h.Description))
+	}
 	var suffix string
 	for _, hint := range reserve {
-		suffix += formatPlainMenu(hint, 0, &styles)
+		suffix += item(hint)
 	}
 	budget := width - tview.TaggedStringWidth(suffix)
 	var line string
 	for _, hint := range primary {
-		item := formatPlainMenu(hint, 0, &styles)
-		size := tview.TaggedStringWidth(item)
+		part := item(hint)
+		size := tview.TaggedStringWidth(part)
 		if size > budget {
 			continue
 		}
-		line += item
+		line += part
 		budget -= size
 	}
-	line += suffix
+	line += strings.Repeat(" ", max(0, budget-1)) + suffix
 	m.SetCell(0, 0, tview.NewTableCell(line).SetBackgroundColor(p.Canvas.Color()))
 }
 

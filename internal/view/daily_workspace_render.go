@@ -180,7 +180,9 @@ func (w *dailyWorkspace) makeRows(terms []dailyWorkspaceTerm) ([]string, []daily
 			if severity == "" {
 				severity = "ATTENTION"
 			}
-			add(dailyWorkspaceRow{cells: []string{severity, finding.Kind, ref.Namespace, ref.Name, finding.Reason}, ref: &ref, detail: finding.Detail})
+			// A single workload can have several independent findings.
+			key := dailyWorkspaceRefKey(&ref) + "/" + finding.Category + "/" + finding.Reason
+			add(dailyWorkspaceRow{cells: []string{severity, finding.Kind, ref.Namespace, ref.Name, finding.Reason}, ref: &ref, detail: finding.Detail, key: key})
 		}
 	}
 	return headers, rows
@@ -199,7 +201,7 @@ func (w *dailyWorkspace) scopeRows(terms []dailyWorkspaceTerm) ([]string, []dail
 			marker = "*"
 		}
 		if scope.Context != w.contextName {
-			marker = "↗"
+			marker = "!"
 		}
 		rows = append(rows, dailyWorkspaceRow{
 			cells: []string{marker, scope.Name, scope.Context, strings.Join(scope.Namespaces, ", "), scope.LabelSelector}, scopeName: scope.Name,
@@ -215,33 +217,16 @@ func (w *dailyWorkspace) render() {
 	terms, _ := parseDailyWorkspaceQuery(w.query)
 	headers, rows := w.makeRows(terms)
 	w.rows = rows
-	w.displayColumns = make([]int, len(headers))
-	for col := range headers {
-		w.displayColumns[col] = col
-	}
-	if w.viewportWidth > 0 && w.viewportWidth < 80 {
-		switch w.mode {
-		case inventoryCommand:
-			w.displayColumns = []int{2, 3}
-		case dailyWorkspaceCoverageMode:
-			w.displayColumns = []int{0, 1, 3}
-		case dailyWorkspaceHistoryMode, dailyWorkspaceActivityMode:
-			w.displayColumns = []int{0, 2, 3}
-		case dailyWorkspacePinsMode:
-			w.displayColumns = []int{2, 3}
-		case dailyWorkspaceScopesMode:
-			w.displayColumns = []int{1, 2}
-		default:
-			w.displayColumns = []int{0, 3, 4}
-		}
-	}
+	w.indexFindings()
+	w.selectColumns(len(headers))
 	w.table.Clear()
 	palette := w.app.Styles.Semantic()
 	canvas := palette.Canvas.Color()
 	text := config.ReadableForeground(palette.Text.Color(), canvas)
 	for col, original := range w.displayColumns {
 		header := headers[original]
-		w.table.SetCell(0, col, tview.NewTableCell(header).SetSelectable(false).SetTextColor(palette.Focus.Color()).SetBackgroundColor(canvas).SetAttributes(tcell.AttrBold))
+		cell := tview.NewTableCell(header).SetSelectable(false).SetTextColor(config.ReadableForeground(palette.Focus.Color(), palette.Panel.Color()))
+		w.table.SetCell(0, col, cell.SetBackgroundColor(palette.Panel.Color()).SetAttributes(tcell.AttrBold))
 	}
 	selectRow := 1
 	for i := range rows {
@@ -251,9 +236,9 @@ func (w *dailyWorkspace) render() {
 			cell := tview.NewTableCell(tview.Escape(value)).SetTextColor(text).SetBackgroundColor(canvas)
 			if col == 0 && w.mode == dailyWorkspaceQueueMode {
 				switch value {
-				case "CRITICAL":
+				case dailyCritical:
 					cell.SetTextColor(palette.Failure.Color())
-				case "WARNING":
+				case dailyWarning:
 					cell.SetTextColor(palette.Warning.Color())
 				default:
 					cell.SetTextColor(palette.Unknown.Color())
@@ -284,6 +269,7 @@ func (w *dailyWorkspace) render() {
 		selectRow = 0
 	}
 	w.table.Select(selectRow, 0)
+	w.constrainColumns(w.viewportWidth - w.paneWidth)
 	w.renderHeader()
 	w.renderDetail()
 	w.renderFooter()
@@ -333,13 +319,19 @@ func (w *dailyWorkspace) renderHeader() {
 	if width <= 0 {
 		width = 76
 	}
-	title := "Choose or create a scope · " + w.contextName
+	title := "Choose or create a scope   " + w.contextName
 	if w.scope.Name != "" {
-		title = w.scope.Name + " · " + w.scope.Context
+		title = w.scope.Name + "   " + w.scope.Context
+		if len(w.scope.Namespaces) > 0 {
+			title += "   ns " + strings.Join(w.scope.Namespaces, ", ")
+		}
+		if w.scope.LabelSelector != "" {
+			title += "   " + w.scope.LabelSelector
+		}
 	}
 	age := "No observation · r reads scope"
 	if !w.snapshot.ObservedAt.IsZero() {
-		age = "Observed " + dailyWorkspaceAge(w.snapshot.ObservedAt, time.Now()) + " ago"
+		age = "Observed " + w.snapshot.ObservedAt.UTC().Format("15:04:05Z")
 	}
 	gaps := 0
 	for _, coverage := range w.coverage {
@@ -367,10 +359,7 @@ func (w *dailyWorkspace) renderHeader() {
 	if w.query != "" {
 		notice = "Search: " + w.query + " · " + notice
 	}
-	w.SetTitle(" Workspace · " + dailyWorkspaceLabels[w.tabIndex()] + " ")
-	w.header.SetText("[::b]" + tview.Escape(fitInvestigation(title, width)) + "[::]\n" +
-		tview.Escape(fitInvestigation(status, width)) + "\n" + tview.Escape(fitInvestigation(notice, width)) + "\n" +
-		ui.TaskTabs(dailyWorkspaceLabels, w.tabIndex(), width))
+	w.drawWorkspaceHeading(title, status, notice, gaps, width)
 }
 func (w *dailyWorkspace) renderFooter() {
 	width := w.viewportWidth
@@ -391,7 +380,13 @@ func (w *dailyWorkspace) renderFooter() {
 	if width < 50 {
 		hints = "Enter details · / search · ? help"
 	}
-	w.footer.SetText(tview.Escape(hints))
+	p := w.app.Styles.Semantic()
+	count := ""
+	if width >= 92 {
+		current, _ := w.table.GetSelection()
+		count = fmt.Sprintf("   %d / %d", min(max(0, current), len(w.rows)), len(w.rows))
+	}
+	w.footer.SetText(workspaceHeading(hints, p.Focus, p.Canvas) + tview.Escape(count))
 }
 func (w *dailyWorkspace) scopeDetail() string {
 	return fmt.Sprintf("Context: %s\nNamespaces: %s\nSelector: %s\nKinds: %s\nCaptured: %s\n",
@@ -420,9 +415,14 @@ func (w *dailyWorkspace) showRowDetails() {
 	w.app.SetFocus(modal)
 }
 func (w *dailyWorkspace) renderDetail() {
+	w.detail.ScrollToBeginning()
 	row, _ := w.table.GetSelection()
 	if row > 0 && row <= len(w.rows) {
-		selected := w.rows[row-1]
+		selected := &w.rows[row-1]
+		if w.paneWidth > 0 {
+			w.detail.SetText(w.workspaceInspector(selected))
+			return
+		}
 		identity := ""
 		if w.mode == dailyWorkspaceCoverageMode && len(selected.cells) > 2 {
 			identity = selected.cells[1] + " · " + selected.cells[2] + "\n"
@@ -460,13 +460,22 @@ func (w *dailyWorkspace) Draw(screen tcell.Screen) {
 	if ui.DrawTaskSizeNotice(screen, w.Box) {
 		return
 	}
-	_, _, width, _ := w.GetInnerRect()
-	if width != w.viewportWidth {
-		w.viewportWidth = width
+	_, _, width, height := w.GetInnerRect()
+	if width != w.viewportWidth || height != w.viewportHeight {
+		w.layoutWorkspace(width, height)
 		w.render()
 	}
-	w.constrainColumns(width)
 	w.Flex.Draw(screen)
+	// Retain a textual cursor when terminal color or contrast is limited.
+	row, _ := w.table.GetSelection()
+	offset, _ := w.table.GetOffset()
+	x, y, _, height := w.table.GetInnerRect()
+	if row > offset && row <= len(w.rows) && row-offset < height {
+		p := w.app.Styles.Semantic()
+		style := tcell.StyleDefault.Background(p.Selected.Color()).Foreground(config.ReadableForeground(p.Focus.Color(), p.Selected.Color())).Bold(true)
+		screen.SetContent(x-2, y+row-offset, '>', nil, style)
+		screen.SetContent(x-1, y+row-offset, ' ', nil, style)
+	}
 }
 func (w *dailyWorkspace) constrainColumns(width int) {
 	if width <= 0 {
@@ -479,9 +488,9 @@ func (w *dailyWorkspace) constrainColumns(width int) {
 	var caps []int
 	switch w.mode {
 	case inventoryCommand:
-		caps = []int{max(8, min(16, width/9)), max(10, min(22, width/7)), max(14, min(32, width/5)), 0, 6}
+		caps = []int{min(16, width/6), min(22, width/8), min(32, width/4), 0, 6}
 	case dailyWorkspaceCoverageMode:
-		caps = []int{12, max(16, min(40, width/3)), max(10, min(22, width/6)), 0}
+		caps = []int{12, min(40, width*2/5), min(22, width/8), 0}
 	case dailyWorkspaceHistoryMode, dailyWorkspaceActivityMode:
 		caps = []int{16, 8, max(12, min(28, width/4)), 0}
 	case dailyWorkspacePinsMode:
@@ -489,7 +498,7 @@ func (w *dailyWorkspace) constrainColumns(width int) {
 	case dailyWorkspaceScopesMode:
 		caps = []int{1, max(14, min(24, width/5)), max(14, min(32, width/5)), max(14, min(28, width/5)), 0}
 	default:
-		caps = []int{8, max(8, min(16, width/9)), max(10, min(22, width/7)), max(14, min(32, width/5)), 0}
+		caps = []int{8, min(16, width/6), min(22, width/8), min(32, width/4-1), 0}
 	}
 	if width < 80 {
 		switch w.mode {
@@ -506,7 +515,7 @@ func (w *dailyWorkspace) constrainColumns(width int) {
 			caps = []int{min(18, width/3), 0}
 		}
 	}
-	available := width - (len(caps)-1)*2
+	available := width - (len(caps) - 1) - 2
 	for _, cap := range caps {
 		available -= cap
 	}
@@ -519,6 +528,37 @@ func (w *dailyWorkspace) constrainColumns(width int) {
 			if cell != nil {
 				cell.SetMaxWidth(cap)
 			}
+		}
+	}
+}
+
+func (w *dailyWorkspace) indexFindings() {
+	w.findingsByRef = make(map[string][]int)
+	for i := range w.snapshot.Findings {
+		key := dailyWorkspaceRefKey(&w.snapshot.Findings[i].Ref)
+		w.findingsByRef[key] = append(w.findingsByRef[key], i)
+	}
+}
+
+func (w *dailyWorkspace) selectColumns(count int) {
+	w.displayColumns = make([]int, count)
+	for col := range count {
+		w.displayColumns[col] = col
+	}
+	if w.viewportWidth > 0 && w.viewportWidth < 80 {
+		switch w.mode {
+		case inventoryCommand:
+			w.displayColumns = []int{2, 3}
+		case dailyWorkspaceCoverageMode:
+			w.displayColumns = []int{0, 1, 3}
+		case dailyWorkspaceHistoryMode, dailyWorkspaceActivityMode:
+			w.displayColumns = []int{0, 2, 3}
+		case dailyWorkspacePinsMode:
+			w.displayColumns = []int{2, 3}
+		case dailyWorkspaceScopesMode:
+			w.displayColumns = []int{1, 2}
+		default:
+			w.displayColumns = []int{0, 3, 4}
 		}
 	}
 }

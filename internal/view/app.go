@@ -63,6 +63,8 @@ type App struct {
 	showCrumbs         bool
 	headerOverride     *bool
 	headerFlex         *tview.Flex
+	actionPins         map[actionPin]bool
+	resourceTabs       resourceTabSet
 }
 
 // NewApp returns a K9s app instance.
@@ -156,6 +158,7 @@ func (*App) stopImgScanner() {
 }
 
 func (a *App) clearHistory() {
+	a.resourceTabs = resourceTabSet{}
 	a.cmdHistory.Clear()
 	a.filterHistory.Clear()
 }
@@ -177,9 +180,23 @@ func (a *App) layout(ctx context.Context) {
 	a.headerFlex = tview.NewFlex().SetDirection(tview.FlexRow)
 	main.AddItem(a.headerFlex, 2, 1, false)
 	main.AddItem(a.Content, 0, 10, true)
-	if !a.Config.K9s.IsCrumbsless() {
-		main.AddItem(a.Crumbs(), 1, 1, false)
-	}
+	a.showCrumbs = !a.Config.K9s.IsCrumbsless()
+	flash.SetDrawFunc(func(screen tcell.Screen, x, y, w, h int) (int, int, int, int) {
+		if h > 0 && !flash.Busy() {
+			if a.showCrumbs && w >= 36 {
+				// Keep the path and keyboard navigation on one line. A flash
+				// temporarily owns the whole row, without resizing the table.
+				trail := min(w/3, a.Crumbs().NaturalWidth())
+				a.Crumbs().SetRect(x, y, trail, 1)
+				a.Crumbs().Draw(screen)
+				x, w = x+trail, w-trail
+			}
+			if _, private := a.Content.Top().(*vaultView); !private {
+				a.drawNavigation(screen, x, y, w)
+			}
+		}
+		return x + 1, y, max(0, w-2), h
+	})
 	main.AddItem(flash, 1, 1, false)
 
 	a.Main.AddPage("main", main, true, false)
@@ -199,6 +216,11 @@ func (a *App) keyboard(evt *tcell.EventKey) *tcell.EventKey {
 		a.Application.Stop()
 		return nil
 	}
+	// tview treats Ctrl-C as Stop before delivering it to a focused box.
+	_, front := a.Content.GetFrontPage()
+	if q, ok := front.(*quickLook); ok {
+		return q.key(evt)
+	}
 	if k, ok := a.HasAction(ui.AsKey(evt)); ok && !a.Content.IsTopDialog() {
 		return k.Action(evt)
 	}
@@ -209,6 +231,8 @@ func (a *App) keyboard(evt *tcell.EventKey) *tcell.EventKey {
 func (a *App) bindKeys() {
 	a.AddActions(ui.NewKeyActionsFromMap(ui.KeyMap{
 		tcell.KeyCtrlO:     ui.NewSharedKeyAction("Actions", a.actionsCmd, true),
+		tcell.KeyF1:        ui.NewSharedKeyAction("Find resource", a.resourcePickerCmd, true),
+		tcell.KeyF8:        ui.NewSharedKeyAction("Workflows", a.workflowsCmd, false),
 		tcell.KeyF2:        ui.NewSharedKeyAction("Destination", a.destinationCmd, true),
 		tcell.KeyCtrlE:     ui.NewSharedKeyAction("ToggleHeader", a.toggleHeaderCmd, false),
 		tcell.KeyCtrlG:     ui.NewSharedKeyAction("ToggleCrumbs", a.toggleCrumbsCmd, false),
@@ -242,6 +266,11 @@ func (a *App) fullHeader(width, height int) bool {
 		return false
 	default:
 		if a.Content != nil {
+			// Resource tables already expose local status, actions and an inspector.
+			switch a.Content.Top().(type) {
+			case ResourceViewer, *Log, *HubbleView, *Details, *Help:
+				return false
+			}
 			if workspace, ok := a.Content.Top().(interface{ CompactWorkspace() bool }); ok && workspace.CompactWorkspace() {
 				return false
 			}
@@ -283,23 +312,6 @@ func (a *App) toggleHeader(header, logo bool) {
 		a.headerFlex.Clear()
 	}
 	a.updateChrome(0, 0)
-}
-
-func (a *App) toggleCrumbs(flag bool) {
-	a.showCrumbs = flag
-	flex, ok := a.Main.GetPrimitive("main").(*tview.Flex)
-	if !ok {
-		slog.Error("Expecting valid flex view main panel. Exiting!")
-		a.BailOut(1)
-		return
-	}
-	if a.showCrumbs {
-		if _, ok := flex.ItemAt(2).(*ui.Crumbs); !ok {
-			flex.AddItemAtIndex(2, a.Crumbs(), 1, 1, false)
-		}
-	} else {
-		flex.RemoveItemAtIndex(2)
-	}
 }
 
 func (a *App) buildHeader() tview.Primitive {
@@ -521,6 +533,7 @@ func (a *App) switchContext(ci *cmd.Interpreter, force bool) error {
 	if (!ok || a.Config.ActiveContextName() == contextName) && !force {
 		return nil
 	}
+	a.resourceTabs = resourceTabSet{}
 	a.Halt()
 	defer a.Resume()
 	{
@@ -682,7 +695,6 @@ func (a *App) toggleCrumbsCmd(evt *tcell.EventKey) *tcell.EventKey {
 
 	a.QueueUpdateDraw(func() {
 		a.showCrumbs = !a.showCrumbs
-		a.toggleCrumbs(a.showCrumbs)
 	})
 
 	return nil
@@ -892,7 +904,7 @@ func retainedDisconnectedWorkspace(c model.Component) bool {
 	switch c.(type) {
 	case *connectionHealthDetails, *dailyWorkspace, *desiredReviewView, *rolloutReviewView,
 		*capacityView, *configurationView, *localSessions, *storageView, *gitopsView,
-		*jobReviewView, *networkReviewView, *maintenanceView, *accessView, *taskbookView, *changeSetView, *fleetWorkspace,
+		*jobReviewView, *networkReviewView, *maintenanceView, *vaultView, *accessView, *taskbookView, *changeSetView, *fleetWorkspace,
 		*upgradeReadinessDetails, *securityReviewView, *backupView, *historyView, *operatorView:
 		return true
 	default:

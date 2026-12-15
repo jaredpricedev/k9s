@@ -15,8 +15,18 @@ import (
 	"github.com/derailed/tcell/v2"
 )
 
+const (
+	logStateFrozen  = "FROZEN"
+	logStateHistory = "HISTORY"
+)
+
+func (w *logWorkbench) render() { w.renderFrame(false) }
+
+// A jump into the displayed rows can refresh the status without rebuilding
+// the same table. Other render paths always reconcile cells and selection.
+//
 //nolint:gocyclo,funlen // Rendering deliberately assembles all mutually exclusive workbench modes in one draw pass.
-func (w *logWorkbench) render() {
+func (w *logWorkbench) renderFrame(keepRows bool) {
 	w.consumeRecordingStart()
 	w.consumeIO()
 	w.refreshProfile()
@@ -108,10 +118,10 @@ func (w *logWorkbench) render() {
 	}
 	viewState := "LIVE"
 	if !w.follow {
-		viewState = "FROZEN"
+		viewState = logStateFrozen
 	}
 	if historyScope {
-		viewState = "HISTORY"
+		viewState = logStateHistory
 	}
 	privacy := "Redacted"
 	if !w.redact {
@@ -125,7 +135,18 @@ func (w *logWorkbench) render() {
 	if !w.multiline {
 		grouping = "Lines separate"
 	}
-	status := fmt.Sprintf("%s · %s · %s · %s · visible:%d/%d", viewState, privacy, repeats, grouping, shown, observed)
+	navigation := ""
+	if w.entryMode() {
+		navigation = " · F3/F5 warn+"
+		if w.mode != modeHistory {
+			if w.follow {
+				navigation += " · s freeze"
+			} else {
+				navigation += " · s resume"
+			}
+		}
+	}
+	status := fmt.Sprintf("%s · %s%s · %s · %s · visible:%d/%d", viewState, privacy, navigation, repeats, grouping, shown, observed)
 	recording += fmt.Sprintf(" · %s · %s · hidden:%d rules:%d · %s", w.mode, scope, observed-shown, len(w.teamRules)+len(w.localRules), strings.Join(formatText, "/"))
 	if state.path != "" {
 		recording += " · " + filepath.Base(state.path)
@@ -172,7 +193,7 @@ func (w *logWorkbench) render() {
 	if state.info.ConservativeRedaction {
 		rec += " conservative"
 	}
-	third := "Enter detail · s freeze · S status"
+	third := "Enter detail · S status"
 	if w.ioRunning {
 		third = "Disk running · Esc cancel · S status"
 	}
@@ -185,11 +206,11 @@ func (w *logWorkbench) render() {
 		third = "RECORD ERROR: durability unknown · S status"
 		rec = "REC failed"
 	}
-	w.statusCompact = wbText(fmt.Sprintf("%s %s visible:%d/%d · %s\nLoss e:%d t:%d o:%d h:%d · %s\n%s",
-		viewState, privacyShort, shown, observed, strings.TrimPrefix(w.collectorLabel(), "Collector "),
+	w.statusCompact = wbText(fmt.Sprintf("%s %s visible:%d/%d%s · %s\nLoss e:%d t:%d o:%d h:%d · %s\n%s",
+		viewState, privacyShort, shown, observed, navigation, strings.TrimPrefix(w.collectorLabel(), "Collector "),
 		stats.Evicted, stats.Truncated, stats.ForcedOrder, stats.HistogramDropped, rec, third))
 	w.paintStreamStatus()
-	if w.entryMode() {
+	if w.entryMode() && !keepRows {
 		if w.mode == modeHistory {
 			visible = w.visible(w.history)
 		}
@@ -202,6 +223,26 @@ func (w *logWorkbench) paintStreamStatus() {
 	text := w.statusFull
 	if width >= 40 && width < 110 {
 		text = w.statusCompact
+	}
+	// Make collection mode and unredacted output legible at a glance.
+	p := w.semanticPalette()
+	state, rest, ok := strings.Cut(text, " ")
+	if ok {
+		color := p.Healthy
+		if state == logStateFrozen {
+			color = p.Warning
+		}
+		if state == logStateHistory {
+			color = p.Category
+		}
+		text = "[" + ui.ReadableTag(color, p.Panel) + "::b]" + state + "[-::-] " + rest
+		if !w.redact {
+			label := "Raw display"
+			if width >= 40 && width < 110 {
+				label = "RAW"
+			}
+			text = strings.Replace(text, label, "["+ui.ReadableTag(p.Failure, p.Panel)+"::b]"+label+"[-::-]", 1)
+		}
 	}
 	w.status.SetText(text)
 }

@@ -12,6 +12,28 @@ endorsed by the k9s maintainers.
 
 The app displays **k9+**; its command and package name are **`k9plus`**.
 
+![Live Pod board with three resource tabs and the failing payment worker selected](docs/evidence/tabs/board.png)
+
+Press **+** to open a resource in another tab. Use **Tab** and **Shift-Tab**
+to switch. Press **.** to preview the selected row and **j** or **k** to
+scan nearby resources. **Esc** returns to the list. **F6** toggles the Pod
+board and **F4** toggles the inspector.
+
+[See all three layouts](docs/evidence/tabs/README.md) · [Quick Look](docs/evidence/tabs/quick.png) · [Dense table](docs/evidence/tabs/table.png) · [80-column view](docs/evidence/tabs/compact.png)
+
+Press **F8** to search 37 workflows. Try **timeline** on a crashing Pod,
+**capacity** then **7** on a Namespace, or **rollout** on a Deployment.
+[Keyboard walkthrough](docs/workflows.md) · [Live K3s captures](docs/evidence/workflows/README.md)
+
+[Watch a K3s recovery](docs/evidence/explorer/recovery.gif) · [Try the lab](docs/explorer.md#try-the-storefront-lab) · [Explore the keyboard workflow](docs/explorer.md)
+
+## Vault unseal runbook
+
+Select a Vault Pod or StatefulSet, press **F8**, and choose
+**Unseal Vault Pods**. Review the replicas, enter the required shares once
+in masked fields and press **F9**. The runbook skips open Pods and verifies
+each unseal. [Permissions, custody and TLS settings](docs/vault-unseal.md).
+
 ## Native Cilium / Hubble
 
 Use `:cilium` for Relay status or `Shift-H` from a pod/workload for peers,
@@ -74,17 +96,22 @@ Use `F2` to reveal the complete destination and `Ctrl-O` to search the actions
 available in the current view. Investigation snapshots retain their identity,
 query and scroll position when returning from related resources.
 
-![Actual 80-column terminal capture preserving fault status, readiness and restarts](docs/evidence/ui-2026-10-04/pods-80x24-stock-true-color.png)
+![The 80-column inspector below the Pod list with status, readiness and restart count](docs/evidence/explorer/explorer-80.png)
 
-This capture runs the application against a disposable API with synthetic Pods.
-See [capture provenance](docs/evidence/ui-2026-10-04/README.md),
-[first-run tasks](docs/first-run.md), [validation](docs/validation-2026-10-04.md)
+These captures use synthetic Pods on a disposable local API. See the
+[first-run tasks](docs/first-run.md), [earlier validation](docs/validation-2026-10-04.md)
 and [Hubble measurements](docs/hubble-performance-2026-10-04.md).
 
 ## Everyday use
 
 | Task | Command or key |
 | --- | --- |
+| Open, switch or close a resource tab | `+`, `Tab` / `Shift-Tab`, `Ctrl-X` |
+| Preview a resource and move through results | `.`, then `j` / `k` or `F3` / `F5`. Press `Esc` to return |
+| Search resources / actions | `F1` / `Ctrl-O`, then type or use `Tab` to change category |
+| Jump to the next / previous fault or log warning | `F3` / `F5` |
+| Toggle Pod board / move to next node | `F6` / `F7` |
+| Toggle resource inspector / wide columns | `F4` / `Ctrl-W` |
 | Browse pods / deployments / logs | `:pods`, `:deployments`, `l` |
 | Saved scopes / daily queue / scoped search | `:workspace` / `:daily` / `:inventory` |
 | Application activity / reviewed changes | `:activity` / `:review /path/to/manifest.yaml`, then `b` or `:changeset` |
@@ -98,7 +125,7 @@ and [Hubble measurements](docs/hubble-performance-2026-10-04.md).
 | Reconcile without leaving the UI | `Shift-R`, then confirm |
 | Suspend / resume Flux resource | `Shift-T`, then confirm |
 | Certificate health and expiry | `:certificates all` |
-| Destination / action discovery | `F2` / `Ctrl-O` |
+| Reveal the complete destination | `F2` |
 | Investigation tabs / related resources | `:troubleshoot`, then `1`–`5` / `g` |
 | Compare observations / resource pressure | `:compare` / `:pressure` |
 | Review local manifest / Deployment rollout | `:review /absolute/path.yaml` / `:rollout` |

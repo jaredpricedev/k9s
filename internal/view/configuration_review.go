@@ -23,6 +23,7 @@ const configurationCommand = "config-review"
 
 type configurationView struct {
 	*Details
+	navigator                       *reviewNavigator
 	target                          SelectedResourceTarget
 	snapshot, previous              *configreview.Snapshot
 	loader                          func(context.Context) (*configreview.Snapshot, error)
@@ -107,8 +108,9 @@ func (v *configurationView) Init(ctx context.Context) error {
 	v.identityBar = tview.NewTextView().SetDynamicColors(true).SetWrap(false)
 	v.tabsBar = tview.NewTextView().SetDynamicColors(true).SetWrap(false)
 	v.footer = tview.NewTextView().SetDynamicColors(true).SetWrap(false)
+	v.navigator = newReviewNavigator(v.Details, configreview.Tabs, &v.activeTab, v.selectTab, v.reviewStats)
 	v.Flex.Clear().SetDirection(tview.FlexRow).AddItem(v.identityBar, 3, 0, false).AddItem(v.tabsBar, 1, 0, false).
-		AddItem(v.text, 0, 1, true).AddItem(v.footer, 1, 0, false)
+		AddItem(v.navigator, 0, 1, true).AddItem(v.footer, 1, 0, false)
 	for index, key := range []tcell.Key{ui.Key1, ui.Key2, ui.Key3, ui.Key4, ui.Key5} {
 		tab := index
 		v.actions.Add(key, ui.NewKeyAction(configreview.Tabs[tab], func(e *tcell.EventKey) *tcell.EventKey {
@@ -179,6 +181,7 @@ func (v *configurationView) Draw(screen tcell.Screen) {
 		return
 	}
 	_, _, width, height := v.GetInnerRect()
+	width = v.navigator.contentWidth(width, height)
 	identityRows := 3
 	if height < 16 {
 		identityRows = 1
@@ -328,6 +331,6 @@ func (v *configurationView) renderChrome() {
 	}
 	v.identityBar.SetText(detailStyled(p.Focus.String(), "b", fitInvestigation(first, width)) + "\n" +
 		detailStyled(p.Muted.String(), "", fitInvestigation(second, width)) + "\n" + detailStyled(p.Warning.String(), "", fitInvestigation(third, width)))
-	v.tabsBar.SetText(ui.TaskTabs(configreview.Tabs, v.activeTab, width))
+	v.tabsBar.SetText(releaseTabs(v.app, configreview.Tabs, v.activeTab, width))
 	v.footer.SetText(detailStyled(p.Muted.String(), "", "Tab tabs · r refresh · Esc back · ? help"))
 }

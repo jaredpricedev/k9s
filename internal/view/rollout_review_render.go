@@ -7,8 +7,16 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/derailed/k9s/internal/config"
 	"github.com/derailed/k9s/internal/inspect"
 	"github.com/derailed/k9s/internal/review"
+	"github.com/derailed/k9s/internal/ui"
+)
+
+const (
+	releaseTimeUTC = "15:04:05Z"
+	releaseSearch  = "/ search"
+	releaseRefresh = "r refresh"
 )
 
 func rolloutTabText(snapshot *review.RolloutSnapshot, tab, width int, selectedUID, recoveryUID string) string {
@@ -26,35 +34,47 @@ func rolloutTabText(snapshot *review.RolloutSnapshot, tab, width int, selectedUI
 	}
 }
 
+// A meter compares one independent status count with its target. A surge
+// can exceed the target and neither a missing count nor zero has a ratio.
+func releaseMeter(label string, count, target *int64, width int) string {
+	ratio := rolloutCount(count) + " / " + rolloutCount(target)
+	prefix := fmt.Sprintf("%-10s ", label)
+	if count == nil || target == nil || *target <= 0 || *count < 0 {
+		return prefix + ratio
+	}
+	cells := min(36, width-len(prefix)-max(len(ratio), 10)-12)
+	if cells < 6 {
+		return prefix + ratio
+	}
+	filled, percent := cells, "100%"
+	switch {
+	case *count > *target:
+		percent = ">100%"
+	case *count < *target:
+		filled = min(cells-1, int(float64(*count)*float64(cells)/float64(*target)))
+		percent = fmt.Sprintf("%d%%", min(99, int(float64(*count)*100/float64(*target))))
+	}
+	return fmt.Sprintf("%s|%s%s|  %5s   %s", prefix, strings.Repeat("#", filled),
+		strings.Repeat(".", cells-filled), percent, ratio)
+}
+
+func rolloutMeters(s *review.RolloutSnapshot, width int) string {
+	return fmt.Sprintf("REPLICA COUNTS   DESIRED %s   TOTAL %s\n%s\n%s\n%s\n",
+		rolloutCount(s.Desired), rolloutCount(s.Replicas),
+		releaseMeter("UPDATED", s.Updated, s.Desired, width),
+		releaseMeter("READY", s.Ready, s.Desired, width),
+		releaseMeter("AVAILABLE", s.Available, s.Desired, width))
+}
+
 func rolloutOverview(snapshot *review.RolloutSnapshot, width int) string {
 	var b strings.Builder
 	state, reason := snapshot.Progress()
-	marker := "[?]"
-	switch state {
-	case review.RolloutComplete:
-		marker = "[+]"
-	case review.RolloutBlocked:
-		marker = "[!]"
-	case review.RolloutProgressing, review.RolloutPaused, review.RolloutManual:
-		marker = "[~]"
-	}
-	b.WriteString("ROLLOUT OBSERVATION\n")
-	fmt.Fprintln(&b, fitInvestigation(marker+" "+strings.ToUpper(state)+" · "+reason, width))
-	if width < 60 && reason != "" {
-		fmt.Fprintln(&b, fitInvestigation(reason, width))
-	}
-	fmt.Fprintf(&b, "Generation %s · observed %s\n", rolloutCount(snapshot.Generation), rolloutCount(snapshot.ObservedGeneration))
-	fmt.Fprintf(&b, "\nREPLICA COUNTS · retained %s status\n", rolloutSnapshotKind(snapshot))
-	if width < 60 {
-		fmt.Fprintf(&b, "Desired %s · Updated %s\nReady %s · Available %s · Total %s\n",
-			rolloutCount(snapshot.Desired), rolloutCount(snapshot.Updated),
-			rolloutCount(snapshot.Ready), rolloutCount(snapshot.Available), rolloutCount(snapshot.Replicas))
-	} else {
-		columns := []int{11, 11, 11, 13, 11}
-		counts := []string{rolloutCount(snapshot.Desired), rolloutCount(snapshot.Updated),
-			rolloutCount(snapshot.Ready), rolloutCount(snapshot.Available), rolloutCount(snapshot.Replicas)}
-		fmt.Fprintln(&b, tableRow([]string{"DESIRED", "UPDATED", "READY", "AVAILABLE", "TOTAL"}, columns))
-		fmt.Fprintln(&b, tableRow(counts, columns))
+	fmt.Fprintf(&b, "ROLLOUT OBSERVATION   Generation %s · observed %s\n",
+		rolloutCount(snapshot.Generation), rolloutCount(snapshot.ObservedGeneration))
+	fmt.Fprintf(&b, "%s %s · %s\n\n", rolloutMarker(state), strings.ToUpper(state), reason)
+	b.WriteString(rolloutMeters(snapshot, width))
+	if snapshot.Misscheduled != nil {
+		fmt.Fprintf(&b, "Misscheduled %d\n", *snapshot.Misscheduled)
 	}
 	if snapshot.Strategy != "" {
 		fmt.Fprintf(&b, "Strategy %s", snapshot.Strategy)
@@ -85,8 +105,8 @@ func rolloutOverview(snapshot *review.RolloutSnapshot, width int) string {
 	}
 	b.WriteString("\nRETAINED WORKLOAD EVIDENCE\n")
 	fmt.Fprintf(&b, "%d UID-owned %s · %d UID-owned Pods\n", len(snapshot.Revisions), rolloutRevisionSource(rolloutSnapshotKind(snapshot)), len(snapshot.Pods))
-	b.WriteString("2 revisions: exact templates · 3 Pods: declared image / imageID\n")
-	b.WriteString("4 recovery: selected template comparison; nothing executed\n")
+	b.WriteString("2 Revisions · compare templates    3 Pods · check runtime image IDs\n")
+	b.WriteString("4 Recovery · review the chosen template    5 Evidence · source details\n")
 	b.WriteString("\nVISIBILITY\n")
 	for _, coverage := range snapshot.Coverage {
 		fmt.Fprintln(&b, fitInvestigation(coverage.Source+": "+coverage.State+" · "+coverage.Detail, width))
@@ -258,26 +278,59 @@ func rolloutKnown(value string) string {
 	return value
 }
 
+func releaseHeading(line string) bool {
+	switch line {
+	case "CONTROLLER CONDITIONS", "RETAINED WORKLOAD EVIDENCE", "VISIBILITY", "OUTCOME FOLLOW-UP",
+		"OUTCOME FOLLOW-UP EVIDENCE", "POD IMAGE EVIDENCE", "RECOVERY CANDIDATE · NOT EXECUTED",
+		"PREVIEW LIMITS", "ROLLOUT SOURCE EVIDENCE", "JOB OUTCOMES · RETAINED", "RETAINED JOB SOURCE EVIDENCE",
+		"SCHEDULE PREVIEW · CALCULATED, NOT EXECUTED", "ASSUMPTIONS AND HISTORY LIMITS", "SELECTED JOB":
+		return true
+	}
+	for _, prefix := range []string{"REPLICA COUNTS", "ROLLOUT OBSERVATION", "RETAINED CONTROLLER OBSERVATION",
+		"REPLICA SET REVISIONS", "CONTROLLER REVISIONS", "LAST FOLLOW-UP SAMPLE", "RETAINED RUNS", "JOB  ", "POD  "} {
+		if strings.HasPrefix(line, prefix) {
+			return true
+		}
+	}
+	return false
+}
+
+// TextView wraps by byte length. Single-byte bars keep each count and its
+// label on the same line with every terminal and icon setting.
+func releaseMeterMarkup(p *config.SemanticPalette, line string) string {
+	parts := strings.SplitN(line, "|", 3)
+	filled := strings.TrimRight(parts[1], ".")
+	remaining := parts[1][len(filled):]
+	return detailStyled(ui.ReadableTag(p.Text, p.Canvas), "b", parts[0]) +
+		detailStyled(ui.ReadableTag(p.Muted, p.Canvas), "", "|") +
+		detailStyled(ui.ReadableTag(p.Progress, p.Canvas), "b", filled) +
+		detailStyled(ui.ReadableTag(p.Muted, p.Canvas), "", remaining+"|") +
+		detailStyled(ui.ReadableTag(p.Text, p.Canvas), "b", parts[2])
+}
+
 func rolloutMarkup(app *App, text string) string {
 	p := app.Styles.Semantic()
 	lines := strings.Split(text, "\n")
 	for index, line := range lines {
 		switch {
 		case strings.HasPrefix(line, "[!] "):
-			lines[index] = detailStyled(p.Failure.String(), "b", line)
+			lines[index] = detailStyled(ui.ReadableTag(p.Failure, p.Canvas), "b", line)
 		case strings.HasPrefix(line, "[+] "):
-			lines[index] = detailStyled(p.Healthy.String(), "b", line)
+			lines[index] = detailStyled(ui.ReadableTag(p.Healthy, p.Canvas), "b", line)
 		case strings.HasPrefix(line, "[~] "):
-			lines[index] = detailStyled(p.Warning.String(), "", line)
+			lines[index] = detailStyled(ui.ReadableTag(p.Warning, p.Canvas), "", line)
 		case strings.HasPrefix(line, "[?] "):
-			lines[index] = detailStyled(p.Unknown.String(), "", line)
+			lines[index] = detailStyled(ui.ReadableTag(p.Unknown, p.Canvas), "", line)
 		case strings.HasPrefix(line, ">"):
-			lines[index] = detailStyled(p.Focus.String(), "b", line)
-		case line == "ROLLOUT OBSERVATION" || strings.HasPrefix(line, "REPLICA COUNTS") || line == "CONTROLLER CONDITIONS" ||
-			line == "RETAINED WORKLOAD EVIDENCE" || line == "VISIBILITY" || line == "REPLICA SET REVISIONS" ||
-			line == "CONTROLLER REVISIONS" || line == "OUTCOME FOLLOW-UP" || line == "OUTCOME FOLLOW-UP EVIDENCE" ||
-			line == "POD IMAGE EVIDENCE" || line == "RECOVERY CANDIDATE · NOT EXECUTED" || line == "PREVIEW LIMITS" || line == "ROLLOUT SOURCE EVIDENCE":
-			lines[index] = detailStyled(p.Focus.String(), "b", line)
+			lines[index] = detailStyled(ui.ReadableTag(p.Focus, p.Canvas), "b", line)
+		case strings.HasPrefix(line, jobHistoryLabel) && !strings.Contains(line, "["):
+			lines[index] = jobHistoryMarkup(&p, line)
+		case releaseHeading(line):
+			lines[index] = detailStyled(ui.ReadableTag(p.Focus, p.Canvas), "b", line)
+		case len(line) > 11 && line[11] == '|' && strings.Count(line, "|") == 2 &&
+			(strings.HasPrefix(line, "UPDATED ") || strings.HasPrefix(line, "READY ") ||
+				strings.HasPrefix(line, "AVAILABLE ") || strings.HasPrefix(line, "SUCCEEDED ")):
+			lines[index] = releaseMeterMarkup(&p, line)
 		default:
 			lines[index] = wbText(line)
 		}

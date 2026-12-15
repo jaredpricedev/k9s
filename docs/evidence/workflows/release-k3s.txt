@@ -1,0 +1,42 @@
+ k9+   [RO] CONNECTED ctx:default ns:storefront                                                                        CPU 1%  MEM 13%  F2:destination
+  enter  Review selected revision template   /  Filter Mode   r  Refresh rollout evidence   tab  Next rollout tab          ctrl+o  Actions   ?  Help
+┌──────────────────────────────────────────────────── Rollout review(storefront/payment-worker) ─────────────────────────────────────────────────────┐
+│ Deployment storefront/payment-worker · default                                                                                                     │
+│ UID e400da4d…7555482b · captured 01:55:58Z · age 2s                                                                                                │
+│ Read coverage · Configuration revisions: unknown · Current revision: unknown · Deployment: complete · ReplicaSets: complete · Pods: complete · Te… │
+│ [1 Overview]  2 Revisions  3 Pods  4 Recovery  5 Evidence                                                                                          │
+│ ROLLOUT OBSERVATION   Generation 10 · observed 10                                                                                                  │
+│ [?] UNKNOWN · One or more desired/updated/ready/available/total replica counts are missing                                                         │
+│                                                                                                                                                    │
+│ REPLICA COUNTS   DESIRED 1   TOTAL 1                                                                                                               │
+│ UPDATED    |####################################|   100%   1 / 1                                                                                   │
+│ READY      ? / 1                                                                                                                                   │
+│ AVAILABLE  ? / 1                                                                                                                                   │
+│ Template SHA256 a69147f996a4 · 0 declared config references/checksums                                                                              │
+│                                                                                                                                                    │
+│ CONTROLLER CONDITIONS                                                                                                                              │
+│ Progressing=True · NewReplicaSetAvailable                                                                                                          │
+│ Last condition update: 48m12s before capture; not rollout start                                                                                    │
+│ Available=False · MinimumReplicasUnavailable                                                                                                       │
+│                                                                                                                                                    │
+│ RETAINED WORKLOAD EVIDENCE                                                                                                                         │
+│ 2 UID-owned ReplicaSets · 1 UID-owned Pods                                                                                                         │
+│ 2 Revisions · compare templates    3 Pods · check runtime image IDs                                                                                │
+│ 4 Recovery · review the chosen template    5 Evidence · source details                                                                             │
+│                                                                                                                                                    │
+│ VISIBILITY                                                                                                                                         │
+│ Deployment: complete · Selected controller GET; counts and conditions are API observations                                                         │
+│ ReplicaSets: complete · 2 retained controlling-UID-owned objects; namespace selector scope                                                         │
+│ Pods: complete · 1 retained controlling-UID-owned objects; namespace selector scope                                                                │
+│ Configuration revisions: unknown · Declared references/checksum metadata only; live ConfigMap/Secret revisions are not collected                   │
+│ Template matching: complete · 1 exact API template matches among 2 retained UID-owned ReplicaSets; matches describe template equivalence only      │
+│ Current revision: unknown · Controller-selected current ReplicaSet is not established by template equality, revision number or recency             │
+│                                                                                                                                                    │
+│ Controller status is an observation, not proof of an accepted write's outcome.                                                                     │
+│                                                                                                                                                    │
+│                                                                                                                                                    │
+│                                                                                                                                                    │
+│                                                                                                                                                    │
+│ w follow   r refresh   / search   2 revisions   3 pods   Esc back                                                                                  │
+└────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
+  <deployment>   <rollout review>     F1 Resources   F8 Workflows   : Command   - Last view   Ctrl-E Header   Ctrl-G Path

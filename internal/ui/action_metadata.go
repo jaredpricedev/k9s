@@ -31,6 +31,7 @@ type ActionContext struct {
 // shortcut bar, and an unavailable action remains searchable with its reason.
 type ActionDescriptor struct {
 	ID, Label, Category, Shortcut            string
+	SearchTerms                              []string // Exact aliases independent of how the label is displayed.
 	Key                                      tcell.Key
 	Visible, Discoverable, RequiresSelection bool
 	UnavailableReason                        string

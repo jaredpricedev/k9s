@@ -15,14 +15,17 @@ import (
 	"github.com/derailed/tview"
 )
 
-const tableReadyColumn, tableRestartsColumn = "READY", "RESTARTS"
+const (
+	tableReadyColumn, tableRestartsColumn           = "READY", "RESTARTS"
+	tableNodeColumn, tableCPUColumn, tableMemColumn = "NODE", "CPU", "MEM"
+)
 
 // tablePresentation resolves expensive RGB/contrast work once per skin change.
 // Ordinary refreshes and draws only look up the already resolved colors.
 type tablePresentation struct {
 	canvas, selected, text, healthy, warning, failure, progress, unknown tcell.Color
 	focus                                                                tcell.Color
-	marker, deltaPrefix                                                  string
+	marker, markedCursor, deltaPrefix                                    string
 	selectedColors                                                       map[tcell.Color]tcell.Color
 }
 
@@ -46,6 +49,7 @@ func (t *Table) resolvePresentation(styles *config.Styles) {
 		focusName = fmt.Sprintf("#%06x", focus.Hex())
 	}
 	v.marker = fmt.Sprintf("[%s::b]> [-::]", focusName)
+	v.markedCursor = fmt.Sprintf("[%s::b]>*[-::]", focusName)
 	v.deltaPrefix = fmt.Sprintf("[%s::b]", p.Progress.String())
 }
 
@@ -76,7 +80,10 @@ func (t *Table) fitColumns(data *model1.TableData, pads MaxyPad) {
 	available := make(map[string]int)
 	for i, h := range data.Header() {
 		if !t.shouldExcludeColumn(h) {
-			available[h.Name] = max(1, pads[i]+2)
+			available[h.Name] = max(1, pads[i])
+			if len(available) == 1 && t.semanticSelection {
+				available[h.Name] += 2
+			}
 		}
 	}
 	if available["NAME"] == 0 || available["STATUS"] == 0 {
@@ -93,28 +100,36 @@ func (t *Table) fitColumns(data *model1.TableData, pads MaxyPad) {
 	}
 	reserve("STATUS", available["STATUS"])
 	reserve(tableReadyColumn, available[tableReadyColumn])
-	reserve(tableRestartsColumn, available[tableRestartsColumn])
+	identityBudget := 9
+	if available["NAMESPACE"] > 0 {
+		identityBudget += 1 + min(16, max(9, width/7))
+	}
+	if remaining >= identityBudget+available[tableRestartsColumn]+1 {
+		reserve(tableRestartsColumn, available[tableRestartsColumn])
+	}
 	// Namespace remains visible when viewing all namespaces. Names and scopes
 	// elide before the state, with the full identity available in detail.
 	if available["NAMESPACE"] > 0 {
-		reserve("NAMESPACE", min(16, max(9, width/7)))
+		reserve("NAMESPACE", min(available["NAMESPACE"], 16, max(9, width/7)))
 	}
-	nameWidth := min(40, max(8, remaining-1))
+	nameWidth := min(40, available["NAME"], max(8, remaining-1))
 	reserve("NAME", nameWidth)
 	// At wider sizes shrink a very long name slightly to make room for useful
 	// measurements. Do not add a column unless the complete label/value fits.
-	for _, name := range []string{"CPU", "MEM", "AGE", "NODE", "PF", "IP", "%CPU/R", "%MEM/R", "%CPU/L", "%MEM/L", "VS"} {
+	for _, name := range []string{tableCPUColumn, tableMemColumn, "AGE", tableNodeColumn, "PF", "IP", "%CPU/R", "%MEM/R", "%CPU/L", "%MEM/L", "VS"} {
 		size := available[name]
 		if size == 0 {
 			continue
 		}
-		if name == "NODE" {
+		if name == tableNodeColumn {
 			size = min(size, 24)
 		}
-		if remaining < size+1 && width >= 96 && cols["NAME"] > 24 {
-			give := min(cols["NAME"]-24, size+1-remaining)
-			cols["NAME"] -= give
-			remaining += give
+		// Leave enough space for the replica suffix. Never take space
+		// from the name unless the new column will actually fit.
+		primary := name == "AGE" || (width >= 96 && (name == tableCPUColumn || name == tableMemColumn || name == tableNodeColumn))
+		if deficit := size + 1 - remaining; deficit > 0 && primary && cols["NAME"]-deficit >= 24 {
+			cols["NAME"] -= deficit
+			remaining += deficit
 		}
 		if remaining >= size+1 {
 			reserve(name, size)
@@ -176,9 +191,16 @@ func (t *Table) fitStatusColumns(data *model1.TableData, pads MaxyPad, width int
 // surface plus an ASCII marker. Each selected cell retains its own severity.
 func (t *Table) Draw(screen tcell.Screen) {
 	selectRows, selectColumns := t.GetSelectable()
+	if t.explorer.enabled {
+		t.prepareExplorer()
+		defer t.drawExplorer(screen)
+	}
 	_, _, width, _ := t.GetInnerRect()
 	if t.styles != nil && width != t.layoutWidth && t.model != nil && t.model.Peek().HeaderCount() > 0 {
 		t.Refresh()
+		if t.explorer.board != nil {
+			t.prepareExplorer()
+		}
 		row, _ := t.GetOffset()
 		t.SetOffset(row, 0)
 	}
@@ -195,6 +217,7 @@ func (t *Table) Draw(screen tcell.Screen) {
 	if selected >= rowOffset+height {
 		rowOffset = max(0, selected-height+1)
 	}
+	rowOffset = min(rowOffset, max(0, t.GetRowCount()-height))
 	t.SetOffset(rowOffset, colOffset)
 	p := &t.presentation
 	t.SetSelectable(false, false)
@@ -221,9 +244,14 @@ func (t *Table) Draw(screen tcell.Screen) {
 			saved = append(saved, savedCell{cell, cell.Text, cell.Color, cell.BackgroundColor, cell.Attributes})
 			if col == 0 {
 				marker := "  "
-				if row == selected {
+				id, ok := t.GetRowID(row)
+				marked := ok && t.IsMarked(id)
+				switch {
+				case row == selected && marked:
+					marker = p.markedCursor
+				case row == selected:
 					marker = p.marker
-				} else if id, ok := t.GetRowID(row); ok && t.IsMarked(id) {
+				case marked:
 					marker = "* "
 				}
 				cell.Text = marker + cell.Text

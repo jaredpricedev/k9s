@@ -33,9 +33,10 @@ func NewStatusIndicator(app *App, styles *config.Styles) *StatusIndicator {
 	s := &StatusIndicator{TextView: tview.NewTextView(), app: app, styles: styles}
 	s.SetTextAlign(tview.AlignLeft)
 	palette := styles.Semantic()
-	s.SetTextColor(config.ReadableForeground(palette.Text.Color(), palette.Canvas.Color()))
-	s.SetBackgroundColor(palette.Canvas.Color())
+	s.SetTextColor(config.ReadableForeground(palette.Text.Color(), palette.Panel.Color()))
+	s.SetBackgroundColor(palette.Panel.Color())
 	s.SetDynamicColors(true)
+	s.SetWrap(false)
 	styles.AddListener(s)
 	s.RefreshIdentity()
 	return s
@@ -44,8 +45,8 @@ func NewStatusIndicator(app *App, styles *config.Styles) *StatusIndicator {
 func (s *StatusIndicator) StylesChanged(styles *config.Styles) {
 	s.styles = styles
 	palette := styles.Semantic()
-	s.SetBackgroundColor(palette.Canvas.Color())
-	s.SetTextColor(config.ReadableForeground(palette.Text.Color(), palette.Canvas.Color()))
+	s.SetBackgroundColor(palette.Panel.Color())
+	s.SetTextColor(config.ReadableForeground(palette.Text.Color(), palette.Panel.Color()))
 	if s.identity {
 		s.RefreshIdentity()
 	}
@@ -114,47 +115,94 @@ func (s *StatusIndicator) identityText(width int) string {
 	for _, name := range s.app.Config.K9s.UI.ProductionContexts {
 		production = production || name == context
 	}
-	prefix := ModeLabel(s.app.Config.IsReadOnly()) + " " + connection + " "
-	if production {
-		prefix += "PRODUCTION "
+	p := s.styles.Semantic()
+	badge := func(text string, color config.Color) string {
+		return fmt.Sprintf("[%s::b]%s[-::-]", ReadableTag(color, p.Panel), tview.Escape(text))
 	}
+	mode := p.Warning
+	if s.app.Config.IsReadOnly() {
+		mode = p.Progress
+	}
+	state := p.Muted
+	switch connection {
+	case "CONNECTED":
+		state = p.Healthy
+	case "DISCONNECTED":
+		state = p.Failure
+	}
+	prefix := badge(ModeLabel(s.app.Config.IsReadOnly()), mode) + " " + badge(connection, state) + " "
+	if production {
+		prefix += badge("PRODUCTION", p.Warning) + " "
+	}
+	// Allocate complete destination labels first, including at 40 columns.
+	const labels = "ctx: ns:"
+	reserved := tview.TaggedStringWidth(prefix) + len(labels)
 	metrics := ""
 	if s.current.IsCurrent() && s.current.Context == context && width >= 80 {
 		previous := s.previous
 		if previous == nil {
 			previous = s.current
 		}
-		metrics = fmt.Sprintf("  CPU %s  MEM %s", MetricPercent(previous.Metrics, s.current.Metrics, false), MetricPercent(previous.Metrics, s.current.Metrics, true))
-		if runewidth.StringWidth(prefix)+len("ctx:1234 ns:1234 F2:destination")+tview.TaggedStringWidth(metrics) > width {
-			state := s.current.Metrics.At(time.Now()).State
-			if state == "" {
-				state = client.MetricsUnavailable
+		sample := s.current.Metrics.At(time.Now())
+		if sample.HasValue() {
+			metrics = fmt.Sprintf("CPU %s  MEM %s", MetricPercent(previous.Metrics, sample, false), MetricPercent(previous.Metrics, sample, true))
+		}
+		if metrics == "" || reserved+runewidth.StringWidth(metrics)+16 > width {
+			status := sample.State
+			if status == "" {
+				status = client.MetricsUnavailable
 			}
-			metrics = "  metrics:" + string(state)
+			metrics = "metrics:" + string(status)
+		}
+		if reserved+len(metrics)+4 > width {
+			metrics = ""
 		}
 	}
-	// Reserve mode and connection first. F2 reveals the complete destination.
-	budget := max(2, width-runewidth.StringWidth(prefix)-len("ctx: ns: F2:destination")-tview.TaggedStringWidth(metrics))
-	namespaceWidth := min(runewidth.StringWidth(namespace), max(1, budget/3))
-	contextWidth := max(1, budget-namespaceWidth)
-	identity := prefix + "ctx:" + Truncate(context, contextWidth) + " ns:" + Truncate(namespace, namespaceWidth)
-	identity = tview.Escape(identity)
-	if production {
-		palette := s.styles.Semantic()
-		color := config.ReadableForeground(palette.Warning.Color(), palette.Canvas.Color())
-		colorName := palette.Warning.String()
-		if color.Hex() >= 0 {
-			colorName = fmt.Sprintf("#%06x", color.Hex())
+	remaining := width - reserved - runewidth.StringWidth(metrics)
+	if metrics != "" {
+		remaining -= 2
+	}
+	destinationWidth := runewidth.StringWidth(context) + runewidth.StringWidth(namespace)
+	brand := ""
+	if !s.app.Config.K9s.IsLogoless() && !s.app.Config.K9s.IsHeadless() && remaining >= 20 && remaining >= destinationWidth+7 {
+		brand = fmt.Sprintf("[%s:%s:b] k9+ [-:-:-]  ", ReadableTag(p.Canvas, p.Focus), p.Focus)
+		remaining -= 7
+		if !s.app.Config.K9s.UI.NoIcons && remaining >= destinationWidth+12 {
+			brand = fmt.Sprintf("[%s::b]▟[%s::b]▟[%s::b]▟[%s:%s:b] k9+ [-:-:-]  ", p.Category, p.Progress, p.Focus, ReadableTag(p.Canvas, p.Focus), p.Focus)
+			remaining -= 3
 		}
-		identity = fmt.Sprintf("[%s::b]%s[-::-]", colorName, identity)
 	}
-	if tview.TaggedStringWidth(identity+metrics) <= width {
-		identity += metrics
+	reveal := ""
+	if remaining >= len("  F2:destination")+max(12, destinationWidth) {
+		reveal = "  " + badge("F2:destination", p.Focus)
+		remaining -= len("  F2:destination")
+	} else if remaining >= 14 {
+		reveal = "  " + badge("F2", p.Focus)
+		remaining -= 4
 	}
-	if tview.TaggedStringWidth(identity+"  F2:destination") <= width {
-		identity += "  F2:destination"
+	remaining = max(2, remaining)
+	nsWidth := min(runewidth.StringWidth(namespace), max(remaining/3, remaining-runewidth.StringWidth(context)))
+	nsWidth = min(remaining-1, max(1, nsWidth))
+	if remaining >= destinationWidth+6 && !s.app.Config.K9s.UI.NoIcons {
+		prefix = strings.Replace(prefix, badge(connection, state), badge("● "+connection, state), 1) + badge(" │ ", p.Muted) + " "
 	}
-	return identity
+	left := brand + prefix + badge("ctx:"+compactDestination(context, remaining-nsWidth), p.Text) + " " + badge("ns:"+compactDestination(namespace, nsWidth), p.Category)
+	right := badge(metrics, p.Muted) + reveal
+	gap := max(0, width-tview.TaggedStringWidth(left+right))
+	return left + strings.Repeat(" ", gap) + right
+}
+
+// Contexts such as EKS ARNs share a long prefix. Keep the identifying end
+// visible, using F2 for the complete destination.
+func compactDestination(name string, width int) string {
+	if runewidth.StringWidth(name) <= width {
+		return name
+	}
+	if width < 10 {
+		return runewidth.TruncatePrefix(name, width, "…")
+	}
+	prefix := runewidth.Truncate(name, min(8, width/3), "")
+	return prefix + runewidth.TruncatePrefix(name, width-runewidth.StringWidth(prefix), "…")
 }
 
 // FullDestination exposes the complete local destination, including long names.

@@ -478,7 +478,11 @@ func TestInvestigationAcceptanceTypedRelatedEscRetainsTabSearchAndViewport(t *te
 		jumpError = d.app.inject(NewDetails(d.app, "Pod", "ops/child", contentInspection, true).Update("Retained related Pod"), false)
 	})
 	require.NoError(t, jumpError)
-	require.Contains(t, investigationAcceptanceFrame(screen), "ns:ops")
+	// Snapshot between draws. A queued flash redraw can clear the simulation
+	// screen midway through a cell-by-cell read on the test goroutine.
+	var frame string
+	investigationAcceptanceUpdate(t, d.app, func() { frame = investigationAcceptanceFrame(screen) })
+	require.Contains(t, frame, "ns:ops")
 	var styleError error
 	investigationAcceptanceUpdate(t, d.app, func() {
 		styleError = d.app.Styles.Load("../../skins/monochrome.yaml", false)
@@ -487,9 +491,9 @@ func TestInvestigationAcceptanceTypedRelatedEscRetainsTabSearchAndViewport(t *te
 	require.NoError(t, styleError)
 	d.app.QueueEvent(tcell.NewEventKey(tcell.KeyEscape, 0, tcell.ModNone))
 	investigationAcceptanceAwait(t, d.app, func() bool { return d.app.Content.Top() == d })
-	investigationAcceptanceUpdate(t, d.app, func() {})
+	investigationAcceptanceUpdate(t, d.app, func() { frame = investigationAcceptanceFrame(screen) })
 	require.Equal(t, uiAcceptanceNamespace, d.app.Config.ActiveNamespace())
-	require.Contains(t, investigationAcceptanceFrame(screen), "ns:apps")
+	require.Contains(t, frame, "ns:apps")
 	require.Equal(t, investigationEvidenceTab, d.activeTab)
 	require.Equal(t, investigationAcceptanceQuery, d.inspectionQuery)
 	require.Equal(t, investigationAcceptanceQuery, d.cmdBuff.GetText())

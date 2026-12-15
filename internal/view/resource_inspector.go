@@ -66,7 +66,8 @@ type inspectionDetails struct {
 	related              func(context.Context, SelectedResourceTarget) ([]inspectionReference, error)
 	identityBar, tabsBar *tview.TextView
 	activeTab            int
-	tabStates            [5]investigationTabState
+	tabStates            [6]investigationTabState
+	beforeTimeline       int
 	overviewWidth        int
 	refreshFailure       string
 }
@@ -108,7 +109,14 @@ func (a *App) openTargetInspection(target SelectedResourceTarget, name string) {
 		a.Flash().Warn("Context changed; reopen inspection")
 		return
 	}
+	timeline := name == timelineCommand
+	if timeline {
+		name = troubleshootCommand
+	}
 	d := &inspectionDetails{Details: NewDetails(a, name, target.Path(), contentInspection, true).Update("Loading read-only snapshot..."), target: target}
+	if timeline {
+		d.activeTab = timelineTab
+	}
 	if name == tlsCommand && target.GVR.R() == "secrets" {
 		d.secretPath = target.Path()
 	}
@@ -603,6 +611,9 @@ func inspectionMarkup(a *App, text string) string {
 	lines := strings.Split(text, "\n")
 	for i, line := range lines {
 		switch {
+		case line == "USAGE / REQUESTS" || line == "Next evidence checks" ||
+			strings.HasPrefix(line, "INCIDENT TIMELINE") || strings.HasPrefix(line, "UTC  ") || line == "TIME UNKNOWN":
+			lines[i] = detailStyled(a.Styles.Semantic().Focus.String(), "b", line)
 		case strings.HasPrefix(line, "[!] "):
 			lines[i] = detailStyled(a.Styles.Semantic().Failure.String(), "b", line)
 		case strings.HasPrefix(line, "[~] "):

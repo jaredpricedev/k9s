@@ -272,3 +272,66 @@ func TestRolloutSelectionAndDestinationCannotExpandOrRevive(t *testing.T) {
 	require.Same(t, prior, v.snapshot)
 	require.Contains(t, v.refreshFailure, "Destination changed")
 }
+
+func TestRolloutMetersDistinguishSurgeMissingCountsAndScaleToZero(t *testing.T) {
+	zero, one, two, three := int64(0), int64(1), int64(2), int64(3)
+	for _, width := range []int{36, 56, 76, 116} {
+		for _, tc := range []struct {
+			value, target   *int64
+			counts, percent string
+		}{
+			{nil, &two, "? / 2", ""},
+			{&one, nil, "1 / ?", ""},
+			{&zero, &zero, "0 / 0", ""},
+			{&one, &two, "1 / 2", "50%"},
+			{&three, &two, "3 / 2", ">100%"},
+			{&two, &two, "2 / 2", "100%"},
+		} {
+			row := releaseMeter("READY", tc.value, tc.target, width)
+			require.LessOrEqual(t, len(row), width)
+			require.Contains(t, row, tc.counts)
+			if tc.percent == "" {
+				require.NotContains(t, row, "%")
+			} else if width > 36 {
+				require.Contains(t, row, tc.percent)
+			}
+		}
+	}
+}
+
+func TestRolloutLiveSampleIsIndependentOfRetainedController(t *testing.T) {
+	v := rolloutViewFixture(t)
+	v.app.Config.K9s.UI.NoIcons = true
+	frame := drawnText(t, v, 80, 24)
+	require.Contains(t, frame, "50%   1 / 2")
+	require.Contains(t, frame, "###...")
+	require.NotContains(t, frame, "LAST FOLLOW-UP SAMPLE")
+	v.app.Config.K9s.UI.NoIcons = false
+	v.render()
+	require.Regexp(t, `UPDATED +[|]#+[.]+[|] +50% +1 / 2`, drawnText(t, v, 80, 24))
+	snapshot := *v.snapshot
+	ready := int64(2)
+	snapshot.Ready = &ready
+	snapshot.CapturedAt = time.Date(2026, 11, 12, 10, 12, 40, 0, time.UTC)
+	v.outcome = &review.RolloutOutcome{Generation: 3, State: review.RolloutProgressing,
+		StartedAt: snapshot.CapturedAt, Snapshot: &snapshot, Reads: 1}
+	v.render()
+	frame = drawnText(t, v, 80, 24)
+	require.Contains(t, frame, "LAST FOLLOW-UP SAMPLE   10:12:40Z")
+	require.Contains(t, frame, "100%   2 / 2")
+	require.Contains(t, frame, "50%   1 / 2")
+	require.EqualValues(t, 1, *v.snapshot.Ready)
+}
+
+func TestRolloutRecoveryLabelsPendingSelection(t *testing.T) {
+	v := rolloutViewFixture(t)
+	v.selectTab(1)
+	v.reviewSelectedRevision(tcell.NewEventKey(tcell.KeyEnter, 0, tcell.ModNone))
+	previous := v.recoveryRevisionUID
+	v.moveRevision(tcell.NewEventKey(tcell.KeyRune, 'j', tcell.ModNone), 1)
+	frame := drawnText(t, v, 80, 24)
+	require.Contains(t, frame, "Preview shows another revision")
+	require.NotContains(t, frame, "a apply")
+	require.NotEqual(t, previous, v.selectedRevisionUID)
+	require.Equal(t, previous, v.recoveryRevisionUID)
+}

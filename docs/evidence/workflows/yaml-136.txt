@@ -1,0 +1,34 @@
+ k9+   [RO] CONNECTED ctx:demo-dev ns:apps                                                           metrics:unavailable  F2:destination
+  enter  Filter   /  Filter Mode   r  Toggle Auto-Refresh   esc  Back                                        ctrl+o  Actions   ?  Help
+ YAML  apps/investigation-api                                                                                               Refresh off
+> spec:                                                                                                OUTLINE  3/4
+    containers:
+    - image: example.test/api:v1                                                                         Overview                     1
+      name: api                                                                                          metadata                     3
+      resources:                                                                                       > spec                        13
+        limits:                                                                                          status                      27
+          cpu: "1"
+          memory: 256Mi
+        requests:
+          cpu: 250m
+          memory: 128Mi
+    - image: example.test/sidecar:v1
+      name: sidecar
+    nodeName: fixture-node
+| status:
+    containerStatuses:
+    - lastState:
+        terminated:
+          exitCode: 137
+          finishedAt: "2026-12-13T01:54:01Z"
+          reason: OOMKilled
+      name: api
+      ready: false
+      restartCount: 7
+      state:
+        waiting:
+          message: Fixture fault evidence
+          reason: CrashLoopBackOff
+    - name: sidecar
+ F3/F5 Sections   F4 Outline   / Search   spec                                                                              L13-41 / 48
+                                        😎 INFO: Snapshot retained · r refreshes the observation

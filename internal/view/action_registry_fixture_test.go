@@ -44,7 +44,7 @@ func assertActionRegistry(t *testing.T, viewer actionRegistryViewer) {
 
 func assertAppDestinationAndRegistry(t *testing.T, app *view.App) {
 	t.Helper()
-	for _, key := range []tcell.Key{tcell.KeyCtrlO, tcell.KeyF2} {
+	for _, key := range []tcell.Key{tcell.KeyCtrlO, tcell.KeyF1, tcell.KeyF2} {
 		action, registered := app.GetActions().Get(key)
 		require.True(t, registered)
 		require.True(t, action.Opts.Visible)

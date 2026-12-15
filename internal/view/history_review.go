@@ -70,7 +70,7 @@ func (v *historyView) Init(ctx context.Context) error {
 		return nil
 	}, true))
 	v.SetBorder(false).SetBorderPadding(0, 0, 0, 0)
-	v.chrome = tview.NewTextView().SetWrap(false)
+	v.chrome = tview.NewTextView().SetWrap(false).SetDynamicColors(true)
 	v.Flex.Clear().SetDirection(tview.FlexRow).AddItem(v.chrome, 4, 0, false).AddItem(v.text, 0, 1, true)
 	v.render()
 	return nil
@@ -109,12 +109,8 @@ func (v *historyView) Draw(screen tcell.Screen) {
 		if v.failure != "" {
 			source = "Retained / " + v.failure
 		}
-		lines := []string{"History / " + r.Scope.TargetNamespace + "/" + r.Scope.Name, "UID " + r.Scope.UID + " (history unverified)",
-			source, "r source/window  / search  Esc back"}
-		for i, line := range lines {
-			lines[i] = tview.Escape(ui.Truncate(line, width))
-		}
-		v.chrome.SetText(strings.Join(lines, "\n"))
+		v.chrome.SetText(reviewIdentity(v.app, "History / "+r.Scope.TargetNamespace+"/"+r.Scope.Name, "UID "+r.Scope.UID+" (history unverified)", source, width) +
+			"\n" + releaseKeys(v.app, width, "Esc back", "r source/window", "/ search"))
 	}
 	v.Flex.Draw(screen)
 }
@@ -235,6 +231,7 @@ func (v *historyView) render() {
 	if s := v.snapshot; s != nil {
 		fmt.Fprintf(&b, "\nSource: %s\nObserved: %s\nWindow: %s to %s\nStep: %s\n", s.Request.URL, s.ObservedAt.UTC().Format(time.RFC3339),
 			s.Request.Start.UTC().Format(time.RFC3339), s.Request.End.UTC().Format(time.RFC3339), s.Request.Step)
+		b.WriteString("Bucket peaks, oldest first. Blank = no sample. Scale per container.\n")
 		for _, e := range s.Evidence {
 			fmt.Fprintf(&b, "\n%s: %s · gaps/rejected %d\nWindow mismatch: %t · target mismatch: %t\nQuery: %s\n",
 				e.Unit, e.State, e.Gaps, e.WindowMismatch, e.TargetMismatch, e.Query)
@@ -243,6 +240,7 @@ func (v *historyView) render() {
 				if len(series.Samples) > 0 {
 					first, last := series.Samples[0], series.Samples[len(series.Samples)-1]
 					fmt.Fprintf(&b, " · %s to %s · last %g", first.Timestamp.Format(time.RFC3339), last.Timestamp.Format(time.RFC3339), last.Value)
+					b.WriteString(historyGraph(&s.Request, series.Samples, v.app.Config.K9s.UI.NoIcons))
 				}
 				b.WriteString("\n")
 			}

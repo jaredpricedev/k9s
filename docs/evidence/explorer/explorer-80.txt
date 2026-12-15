@@ -1,0 +1,24 @@
+ k9+   [RO] CONNECTED ctx:demo-dev ns:apps   metrics:unavailable  F2:destination
+  enter  View   d  Describe   /  Filter Mode         ctrl+o  Actions   ?  Help
+  pods(apps)[22]                             ------!---!-------!-!-  4 flagged
+
+    NAME^                           READY STATUS             RESTARTS AGE
+    account-api-6ff54d5f9-dcpq7     1/1   Running                   0 12h
+    account-api-6ff54d5f9-hk5jm     1/1   Running                   0 3h4m
+    account-api-6ff54d5f9-ptc3q     1/1   Running                   0 37m
+    billing-events-68f7466879-hj9pj 1/1   Running                   1 6h32m
+    cache-primary-0                 1/1   Running                   0 5h9m
+    cache-replica-0                 1/1   Running                   0 22m
+  > checkout-api-5d9cf56d7b-jz2vf   0/1   CrashLoopBackOff          7 160m
+    checkout-api-5d9cf56d7b-z3jlt   1/1   Running                   0 20m
+  F4 Hide inspector   F3 Next fault   F6 Pod board   F5 Previous        7 / 22
+  INSPECTOR
+  apps/checkout-api-5d9cf56d7b-jz2vf
+  status       CrashLoopBackOff
+  ready        0/1
+  restarts     7
+  age          160m
+  ip           10.42.3.19
+  node         worker-03
+
+  <pod>     F1 Resources   : Command   [ ] History   - Last view

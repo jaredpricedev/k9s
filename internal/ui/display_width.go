@@ -5,8 +5,10 @@
 package ui
 
 import (
+	"fmt"
 	"strings"
 
+	"github.com/derailed/k9s/internal/config"
 	"github.com/derailed/tview"
 )
 
@@ -28,4 +30,13 @@ func displayWidth(text string) int {
 		}
 	}
 	return len(text)
+}
+
+// ReadableTag returns a tview foreground tag value for a given skin surface.
+func ReadableTag(fg, bg config.Color) string {
+	color := config.ReadableForeground(fg.Color(), bg.Color())
+	if color.Hex() < 0 {
+		return fg.String()
+	}
+	return fmt.Sprintf("#%06x", color.Hex())
 }

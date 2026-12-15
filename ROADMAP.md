@@ -12,6 +12,7 @@ context safety, selection, and the return path from investigations.
 
 | Area | Useful improvement | How to keep it lightweight | Status |
 | --- | --- | --- | --- |
+| [Resource explorer](docs/explorer.md) | Discover resource types, pin actions and jump between flagged rows or log warnings. | Read the current table for inspector details and search local discovery on demand. | Implemented in this branch · [terminal captures](docs/evidence/explorer/README.md) |
 | Navigation and actions | Search available actions for the selected resource instead of memorizing shortcuts. | One action menu; frequently used shortcuts still work. | Shipped on master (PR #6) |
 | Resource troubleshooting | Bring conditions, recent events, restarts and ownership together. | Open an inspector on demand. | Shipped on master (PR #6) |
 | TLS and certificates | Show expiry, SANs, issuer, chain information and where a certificate is used; optional endpoint checks. | A certificate view with deeper inspection rather than more columns everywhere. | Shipped on master (PR #6) |

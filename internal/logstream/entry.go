@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -86,6 +87,40 @@ func Severity(s string) int {
 	return 0
 }
 
+// A Kubernetes component typically emits a klog header such as
+// E1213 11:44:00.990122       1 runtime.go:145]. Only accept a leading
+// severity token. A mention of "error" inside a message is not a level.
+var klogHeader = regexp.MustCompile(`^[IWEF]\d{4} \d{2}:\d{2}:\d{2}\.\d{6}\s+\d+ [^]\s]+:\d+\]`)
+
+func rawLevel(line string) string {
+	if klogHeader.MatchString(line) {
+		switch line[0] {
+		case 'I':
+			return levelInfo
+		case 'W':
+			return levelWarn
+		case 'E':
+			return levelError
+		case 'F':
+			return levelFatal
+		}
+	}
+	token, _, _ := strings.Cut(line, " ")
+	token = strings.TrimSuffix(token, ":")
+	if strings.HasPrefix(token, "[") && strings.HasSuffix(token, "]") {
+		token = token[1 : len(token)-1]
+	}
+	switch token {
+	case "WARN", "WARNING":
+		return levelWarn
+	case "ERROR":
+		return levelError
+	case "FATAL":
+		return levelFatal
+	}
+	return ""
+}
+
 //nolint:gocritic // Source is accepted by value to keep Parse immutable for callers.
 func Parse(source Source, runtime time.Time, raw string) Entry {
 	e := Entry{
@@ -113,6 +148,9 @@ func Parse(source Source, runtime time.Time, raw string) Entry {
 			e.Level = normalizeLevel(fmt.Sprint(v))
 			break
 		}
+	}
+	if e.Level == "" && e.Fields == nil {
+		e.Level = rawLevel(raw)
 	}
 	for _, key := range []string{"message", "msg", "log.message"} {
 		probe := e

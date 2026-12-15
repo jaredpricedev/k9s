@@ -32,10 +32,10 @@ type SemanticPalette struct {
 // exists. The foreground pairs target at least 4.5:1 against both surfaces.
 func DefaultSemanticPalette() SemanticPalette {
 	return SemanticPalette{
-		Canvas: "#0b0e11", Panel: "#131a1e", Text: "#e1e7e3",
-		Muted: "#a5b0aa", Focus: "#79c7d4", Healthy: "#8fce88",
-		Warning: "#e7bd73", Failure: "#ef8278", Progress: "#91b8ec",
-		Unknown: "#a5b0aa", Category: "#b6a3df", Selected: "#1c292f",
+		Canvas: "#0b0e1c", Panel: "#161b32", Text: "#e8edff",
+		Muted: "#a4afcf", Focus: "#65e3ff", Healthy: "#55e5b0",
+		Warning: "#ffc773", Failure: "#ff849c", Progress: "#89b6ff",
+		Unknown: "#a4afcf", Category: "#c3a0ff", Selected: "#232946",
 	}
 }
 

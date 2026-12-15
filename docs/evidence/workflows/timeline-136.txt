@@ -1,0 +1,34 @@
+ k9+   [RO] CONNECTED ctx:demo-dev ns:apps                                                           metrics:unavailable  F2:destination
+  enter  Filter   /  Filter Mode   l  Open Pod logs   r  Refresh snapshot   tab  Next investigation tab      ctrl+o  Actions   ?  Help
+┌──────────────────────────────────────────────── troubleshoot(apps/investigation-api) ────────────────────────────────────────────────┐
+│ Pod apps/investigation-api · demo-dev · node fixture-node                                                                            │
+│ UID fixture-…tion-pod · captured 01:54:05Z · age 0s                                                                                  │
+│ READ ONLY · r refresh · l Pod logs · g related · 6 changes                                                                           │
+│ [t Timeline]  1 Overview  3 Events  5 Evidence  Tab next                                                                             │
+│ INCIDENT TIMELINE   2 records   2 flagged                                                                                            │
+│ Latest first · event counts grouped · partial history                                                                                │
+│                                                                                                                                      │
+│ UTC  2026-12-13                                                                                                                      │
+│ [~] 01:54:01 │ Event      Warning  FailedScheduling  x2                                                                              │
+│              │ Fixture scheduler observed insufficient memory; retained evidence, not a causal diagnosis.                            │
+│ [~] 01:54:01 │ Prev exit  OOMKilled · exit 137  api                                                                                  │
+│                                                                                                                                      │
+│ 3 Events · 2 Containers · 5 Evidence                                                                                                 │
+│ Reported times can differ across nodes.                                                                                              │
+│                                                                                                                                      │
+│                                                                                                                                      │
+│                                                                                                                                      │
+│                                                                                                                                      │
+│                                                                                                                                      │
+│                                                                                                                                      │
+│                                                                                                                                      │
+│                                                                                                                                      │
+│                                                                                                                                      │
+│                                                                                                                                      │
+│                                                                                                                                      │
+│                                                                                                                                      │
+│                                                                                                                                      │
+│                                                                                                                                      │
+│                                                                                                                                      │
+└──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
+                                        😎 INFO: Snapshot retained · r refreshes the observation

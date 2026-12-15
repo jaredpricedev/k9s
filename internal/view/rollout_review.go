@@ -449,7 +449,7 @@ func (v *rolloutReviewView) render() {
 		}
 		if v.outcome != nil {
 			if v.activeTab == 0 {
-				text = rolloutOutcomeText(v.outcome, width) + "\n" + strings.Replace(text, "ROLLOUT OBSERVATION", "ORIGINAL RETAINED OBSERVATION", 1)
+				text = rolloutOutcomeText(v.outcome, width) + "\n" + strings.Replace(text, "ROLLOUT OBSERVATION", "RETAINED CONTROLLER OBSERVATION", 1)
 			}
 			if v.activeTab == rolloutEvidenceTab {
 				text = rolloutOutcomeEvidence(v.outcome) + "\n" + text
@@ -494,7 +494,7 @@ func (v *rolloutReviewView) renderChrome() {
 		if len(uid) > 20 {
 			uid = uid[:8] + "…" + uid[len(uid)-8:]
 		}
-		second = fmt.Sprintf("UID %s · captured %s · age %s", uid, s.CapturedAt.UTC().Format("15:04:05Z"), investigationAge(s.CapturedAt, time.Now()))
+		second = fmt.Sprintf("UID %s · captured %s · age %s", uid, s.CapturedAt.UTC().Format(releaseTimeUTC), investigationAge(s.CapturedAt, time.Now()))
 		third = rolloutCoverageLine(s.Coverage, width)
 	}
 	if v.loading {
@@ -510,6 +510,9 @@ func (v *rolloutReviewView) renderChrome() {
 		} else if v.selectedRevisionUID != "" {
 			second = "Prior selection UID " + v.selectedRevisionUID
 		}
+		if v.activeTab == rolloutRecoveryTab && v.recoveryRevisionUID != "" && v.selectedRevisionUID != v.recoveryRevisionUID && !v.loading && v.refreshFailure == "" {
+			third = "[~] Preview shows another revision. Press Enter to review the selection."
+		}
 		if v.selectionInvalidated {
 			third = "[!] Selection removed; j/k choose again before Enter"
 		}
@@ -517,30 +520,30 @@ func (v *rolloutReviewView) renderChrome() {
 	if !v.destinationCurrent() {
 		third = "[~] Destination changed; original source retained; reopen to refresh"
 	}
-	v.identityBar.SetText(detailStyled(p.Focus.String(), "b", fitInvestigation(first, width)) + "\n" +
-		detailStyled(p.Muted.String(), "", fitInvestigation(second, width)) + "\n" +
-		detailStyled(p.Warning.String(), "", fitInvestigation(third, width)))
-	v.tabsBar.SetText(ui.TaskTabs(rolloutReviewTabs, v.activeTab, width))
-	footer := "READ ONLY · w follow · r refresh · / search · Esc back"
-	if width < 60 {
-		footer = "w follow · r refresh · Esc back"
-	}
+	v.identityBar.SetText(releaseIdentity(v.app, first, second, third, width))
+	v.tabsBar.SetText(releaseTabs(v.app, rolloutReviewTabs, v.activeTab, width))
+	v.footer.SetText(v.rolloutKeys(width))
+}
+
+func (v *rolloutReviewView) rolloutKeys(width int) string {
+	keys := []string{"w follow", releaseRefresh, releaseSearch, "2 revisions", "3 pods"}
 	if v.following {
-		footer = "w stop following · Esc back"
-	}
-	if v.activeTab == 1 || v.activeTab == rolloutRecoveryTab {
-		footer = "READ ONLY · j/k choose · Enter review · Esc back"
-		if width < 48 {
-			footer = "j/k choose · Enter review · Esc back"
+		keys = []string{"w stop following", "1 outcome", "5 evidence"}
+	} else if v.activeTab == 1 || v.activeTab == rolloutRecoveryTab {
+		keys = []string{"j/k choose", "Enter review"}
+		if v.activeTab == 1 || v.app.Config.IsReadOnly() || rolloutTargetKind(v.target) != rolloutDeployKind {
+			keys = append(keys, "READ ONLY")
+		} else if v.recoverySession != nil &&
+			v.destinationCurrent() && v.revisionIndex() >= 0 && v.recoveryRevisionUID == v.selectedRevisionUID {
+			keys = append(keys, "x preview")
+			if v.recoveryPlan != nil {
+				keys = append(keys, "a apply")
+			}
 		}
+	} else if v.activeTab == 2 || v.activeTab == rolloutEvidenceTab {
+		keys = []string{releaseSearch, "n/N matches", "1 overview", releaseRefresh}
 	}
-	if v.activeTab == rolloutRecoveryTab && rolloutTargetKind(v.target) == rolloutDeployKind && v.recoverySession != nil && !v.app.Config.IsReadOnly() {
-		footer = "j/k choose · Enter review · x preview · a apply · Esc back"
-		if width < 60 {
-			footer = "x preview · a apply · Esc back"
-		}
-	}
-	v.footer.SetText(detailStyled(p.Muted.String(), "", fitInvestigation(footer, width)))
+	return releaseKeys(v.app, width, "Esc back", keys...)
 }
 
 // Selection owns the revision list viewport; free-text search keeps its own

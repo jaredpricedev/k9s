@@ -1,0 +1,112 @@
+{
+  "binary_sha256": "f13a7b3d51869804f66d47b3ffbc2446b760efe03b61746bf832a911a6fd796d",
+  "result": "passed",
+  "captures": [
+    {
+      "file": "explorer-80.png",
+      "expected": [
+        "INSPECTOR",
+        "checkout-api-5d9cf56d7b-jz2vf",
+        "CrashLoopBackOff"
+      ],
+      "source": "actual PTY terminal cells; disposable local API fixture",
+      "color_mode": "true-color",
+      "width": 80,
+      "height": 24,
+      "captured_at": "2026-12-13T01:14:43.966233+00:00"
+    },
+    {
+      "file": "board-80.png",
+      "expected": [
+        "POD BOARD",
+        "18/22 ready",
+        "F7 Next node"
+      ],
+      "source": "actual PTY terminal cells; disposable local API fixture",
+      "color_mode": "true-color",
+      "width": 80,
+      "height": 24,
+      "captured_at": "2026-12-13T01:14:44.981820+00:00"
+    },
+    {
+      "file": "actions-80.png",
+      "expected": [
+        "/ logs",
+        "Logs Previous",
+        "Ctrl-P Pin"
+      ],
+      "source": "actual PTY terminal cells; disposable local API fixture",
+      "color_mode": "true-color",
+      "width": 80,
+      "height": 24,
+      "captured_at": "2026-12-13T01:14:46.203021+00:00"
+    },
+    {
+      "file": "resources-80.png",
+      "expected": [
+        "Workload",
+        "Deployment",
+        "Custom",
+        ":v1/pods"
+      ],
+      "source": "actual PTY terminal cells; disposable local API fixture",
+      "color_mode": "true-color",
+      "width": 80,
+      "height": 24,
+      "captured_at": "2026-12-13T01:14:47.666883+00:00"
+    },
+    {
+      "file": "explorer-136.png",
+      "expected": [
+        "INSPECTOR",
+        "checkout-api-5d9cf56d7b-jz2vf",
+        "CrashLoopBackOff"
+      ],
+      "source": "actual PTY terminal cells; disposable local API fixture",
+      "color_mode": "true-color",
+      "width": 136,
+      "height": 34,
+      "captured_at": "2026-12-13T01:14:50.565388+00:00"
+    },
+    {
+      "file": "board-136.png",
+      "expected": [
+        "POD BOARD",
+        "18/22 ready",
+        "F7 Next node"
+      ],
+      "source": "actual PTY terminal cells; disposable local API fixture",
+      "color_mode": "true-color",
+      "width": 136,
+      "height": 34,
+      "captured_at": "2026-12-13T01:14:51.387628+00:00"
+    },
+    {
+      "file": "actions-136.png",
+      "expected": [
+        "/ logs",
+        "Logs Previous",
+        "Ctrl-P Pin"
+      ],
+      "source": "actual PTY terminal cells; disposable local API fixture",
+      "color_mode": "true-color",
+      "width": 136,
+      "height": 34,
+      "captured_at": "2026-12-13T01:14:52.540645+00:00"
+    },
+    {
+      "file": "resources-136.png",
+      "expected": [
+        "Workload",
+        "Deployment",
+        "Custom",
+        ":v1/pods"
+      ],
+      "source": "actual PTY terminal cells; disposable local API fixture",
+      "color_mode": "true-color",
+      "width": 136,
+      "height": 34,
+      "captured_at": "2026-12-13T01:14:54.075777+00:00"
+    }
+  ]
+}

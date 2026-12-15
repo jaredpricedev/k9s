@@ -107,7 +107,7 @@ func TestPromptColor(t *testing.T) {
 	app := ui.App{}
 
 	// Make sure to have different values to be sure that the prompt color actually changes depending on its type
-	styles.K9s.Prompt.Border.DefaultColor = "#b6a3df"
+	styles.K9s.Prompt.Border.DefaultColor = "#c3a0ff"
 	assert.NotEqual(t, styles.Prompt().Border.DefaultColor.Color(), styles.Prompt().Border.CommandColor.Color())
 
 	testCases := []struct {

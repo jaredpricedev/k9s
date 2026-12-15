@@ -33,6 +33,7 @@ const (
 type Details struct {
 	*tview.Flex
 
+	document                  documentFrame
 	text                      *tview.TextView
 	actions                   *ui.KeyActions
 	app                       *App
@@ -78,8 +79,6 @@ func (d *Details) Init(_ context.Context) error {
 	d.text.SetScrollable(true).SetWrap(true).SetRegions(true)
 	d.text.SetWordWrap(d.contentType == contentInspection)
 	d.text.SetDynamicColors(true)
-	d.text.SetHighlightColor(tcell.ColorOrange)
-	d.SetTitleColor(tcell.ColorAqua)
 	d.SetInputCapture(d.keyboard)
 	d.SetBorderPadding(0, 0, 1, 1)
 	d.updateTitle()
@@ -105,6 +104,7 @@ func (d *Details) InCmdMode() bool {
 
 // TextChanged notifies the model changed.
 func (d *Details) TextChanged(lines []string) {
+	d.document.invalidate()
 	switch d.contentType {
 	case contentInspection:
 		d.text.SetText(inspectionMarkup(d.app, strings.Join(lines, "\n")))
@@ -118,6 +118,7 @@ func (d *Details) TextChanged(lines []string) {
 
 // TextFiltered notifies when the filter changed.
 func (d *Details) TextFiltered(lines []string, matches fuzzy.Matches) {
+	d.document.invalidate()
 	d.currentRegion, d.maxRegions = 0, len(matches)
 	ll := linesWithRegions(lines, matches)
 
@@ -210,14 +211,27 @@ func (d *Details) keyboard(evt *tcell.EventKey) *tcell.EventKey {
 
 // StylesChanged notifies the skin changed.
 func (d *Details) StylesChanged(s *config.Styles) {
+	row, col := d.text.GetScrollOffset()
+	region := d.currentRegion
 	d.applyStyles(s)
 	d.TextChanged(d.model.Peek())
+	if query := d.cmdBuff.GetText(); query != "" && d.validSearch(query) {
+		d.preserveSearchScroll = true
+		d.model.Filter(query)
+		d.preserveSearchScroll = false
+		if region >= 0 && region < d.maxRegions {
+			d.currentRegion = region
+			d.text.Highlight(fmt.Sprintf("search_%d", region))
+		}
+	}
+	d.text.ScrollTo(row, col)
 }
 
 func (d *Details) applyStyles(s *config.Styles) {
 	p := s.Semantic()
 	d.SetBackgroundColor(p.Canvas.Color())
 	d.text.SetBackgroundColor(p.Canvas.Color())
+	d.text.SetHighlightColor(p.Warning.Color())
 	d.text.SetTextColor(config.ReadableForeground(p.Text.Color(), p.Canvas.Color()))
 	d.SetTitleColor(p.Focus.Color())
 	d.SetBorderFocusColor(p.Focus.Color())
@@ -226,6 +240,11 @@ func (d *Details) applyStyles(s *config.Styles) {
 // Update updates the view content.
 func (d *Details) Update(buff string) *Details {
 	d.model.SetText(buff)
+	// Recompute the count when an open report switches observations.
+	// Tabbed workspaces restore their own per-tab search independently.
+	if d.document.bound && !d.cmdBuff.IsActive() && !d.cmdBuff.Empty() {
+		d.model.Filter(d.cmdBuff.GetText())
+	}
 
 	return d
 }
@@ -273,7 +292,7 @@ func (d *Details) ExtraHints() map[string]string {
 }
 
 func (d *Details) nextCmd(evt *tcell.EventKey) *tcell.EventKey {
-	if d.cmdBuff.Empty() {
+	if d.cmdBuff.Empty() || d.maxRegions == 0 {
 		return evt
 	}
 
@@ -310,7 +329,7 @@ func (d *Details) setFullScreen(isFullScreen bool) {
 }
 
 func (d *Details) prevCmd(evt *tcell.EventKey) *tcell.EventKey {
-	if d.cmdBuff.Empty() {
+	if d.cmdBuff.Empty() || d.maxRegions == 0 {
 		return evt
 	}
 
@@ -410,7 +429,7 @@ func (d *Details) updateTitle() {
 	if d.title == "" {
 		return
 	}
-	fmat := fmt.Sprintf(detailsTitleFmt, d.title, d.subject)
+	fmat := fmt.Sprintf(detailsTitleFmt, wbText(d.title), wbText(d.subject))
 
 	var (
 		buff   = d.cmdBuff.GetText()
@@ -424,6 +443,6 @@ func (d *Details) updateTitle() {
 	if d.maxRegions != 0 {
 		buff += fmt.Sprintf("[%d:%d]", d.currentRegion+1, d.maxRegions)
 	}
-	fmat += fmt.Sprintf(ui.SearchFmt, buff)
+	fmat += fmt.Sprintf(ui.SearchFmt, wbText(buff))
 	d.SetTitle(ui.SkinTitle(fmat, &styles))
 }

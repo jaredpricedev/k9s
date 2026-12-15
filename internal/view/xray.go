@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright Authors of K9s
+// Modified for k9+; see NOTICE.
 
 package view
 
@@ -13,7 +14,6 @@ import (
 
 	"github.com/derailed/k9s/internal"
 	"github.com/derailed/k9s/internal/client"
-	"github.com/derailed/k9s/internal/config"
 	"github.com/derailed/k9s/internal/dao"
 	"github.com/derailed/k9s/internal/model"
 	"github.com/derailed/k9s/internal/render"
@@ -48,6 +48,11 @@ type Xray struct {
 	envFn      EnvFunc
 	generation atomic.Uint64
 	listener   *xraySessionListener
+	snapshot   *xray.TreeNode
+	parents    map[*tview.TreeNode]*tview.TreeNode
+	nodes      []*tview.TreeNode
+	faults     int
+	loadFailed bool
 }
 
 // NewXray returns a new view.
@@ -83,7 +88,10 @@ func (x *Xray) Init(ctx context.Context) error {
 	}
 
 	x.bindKeys()
-	x.SetBackgroundColor(x.app.Styles.Xray().BgColor.Color())
+	x.SetBorder(false)
+	x.SetBorderPadding(1, 2, 1, 1)
+	x.SetGraphics(!x.app.Config.K9s.UI.NoIcons)
+	x.SetBackgroundColor(x.app.Styles.Semantic().Canvas.Color())
 	x.SetBorderColor(x.app.Styles.Xray().FgColor.Color())
 	x.SetBorderFocusColor(x.app.Styles.Frame().Border.FocusColor.Color())
 	x.SetGraphicsColor(x.app.Styles.Xray().GraphicColor.Color())
@@ -92,18 +100,20 @@ func (x *Xray) Init(ctx context.Context) error {
 	x.model.SetRefreshRate(x.app.Config.K9s.RefreshDuration())
 	x.model.SetNamespace(client.CleanseNamespace(x.app.Config.ActiveNamespace()))
 
-	x.SetChangedFunc(func(n *tview.TreeNode) {
-		spec, ok := n.GetReference().(xray.NodeSpec)
-		if !ok {
-			slog.Error("No ref found on node", slogs.FQN, n.GetText())
-			return
-		}
-		x.SetSelectedItem(spec.AsPath())
-		x.refreshActions()
-	})
+	x.SetChangedFunc(x.nodeChanged)
 	x.refreshActions()
 
 	return nil
+}
+
+func (x *Xray) nodeChanged(n *tview.TreeNode) {
+	spec, ok := n.GetReference().(xray.NodeSpec)
+	if !ok {
+		slog.Error("No ref found on node", slogs.FQN, n.GetText())
+		return
+	}
+	x.SetSelectedItem(spec.AsPath())
+	x.refreshActions()
 }
 
 // InCmdMode checks if prompt is active.
@@ -144,20 +154,25 @@ func (x *Xray) bindKeys() {
 		ui.KeySlash:     ui.NewSharedKeyAction("Filter Mode", x.activateCmd, false),
 		tcell.KeyEscape: ui.NewSharedKeyAction("Filter Reset", x.resetCmd, false),
 		tcell.KeyEnter:  ui.NewKeyAction("Goto", x.gotoCmd, true),
+		tcell.KeyF3:     ui.NewKeyAction("Next issue", x.jumpIssue(1), false),
+		tcell.KeyF5:     ui.NewKeyAction("Previous issue", x.jumpIssue(-1), false),
+		tcell.KeyLeft:   ui.NewKeyAction("Collapse or parent", x.leftCmd, false),
+		tcell.KeyRight:  ui.NewKeyAction("Expand or child", x.rightCmd, false),
 	})
 }
 
 func (x *Xray) keyEntered() {
-	x.ClearSelection()
-	x.update(x.filter(x.model.Peek()))
+	x.update()
 }
 
 func (x *Xray) refreshActions() {
 	aa := ui.NewKeyActions()
 
 	defer func() {
-		if err := pluginActions(x, aa); err != nil {
-			slog.Warn("Plugins load failed", slogs.Error, err)
+		if x.GetCurrentNode() != nil && x.GetCurrentNode() != x.GetRoot() && x.meta != nil {
+			if err := pluginActions(x, aa); err != nil {
+				slog.Warn("Plugins load failed", slogs.Error, err)
+			}
 		}
 		if err := hotKeyActions(x, aa); err != nil {
 			slog.Warn("HotKeys load failed", slogs.Error, err)
@@ -172,7 +187,7 @@ func (x *Xray) refreshActions() {
 	x.BindKeys()
 
 	spec := x.selectedSpec()
-	if spec == nil {
+	if spec == nil || x.GetCurrentNode() == x.GetRoot() {
 		return
 	}
 
@@ -490,18 +505,24 @@ func (x *Xray) activateCmd(evt *tcell.EventKey) *tcell.EventKey {
 		return evt
 	}
 	x.app.ResetPrompt(x.CmdBuff())
+	x.app.Prompt().SetFilterValidator(xrayValidate)
 
 	return nil
 }
 
 func (x *Xray) resetCmd(evt *tcell.EventKey) *tcell.EventKey {
-	if !x.CmdBuff().InCmdMode() {
+	if x.CmdBuff().Empty() {
 		x.CmdBuff().Reset()
 		return x.app.PrevCmd(evt)
 	}
+	labelsActive := internal.IsLabelSelector(x.CmdBuff().GetText())
 	x.CmdBuff().Reset()
-	x.model.ClearFilter()
-	x.Start()
+	if labelsActive {
+		x.model.ClearFilter()
+		x.Start()
+	} else {
+		x.applyTree(x.snapshot)
+	}
 
 	return nil
 }
@@ -512,7 +533,9 @@ func (x *Xray) gotoCmd(*tcell.EventKey) *tcell.EventKey {
 			x.Start()
 		}
 		x.CmdBuff().SetActive(false)
-		x.GetRoot().ExpandAll()
+		if root := x.GetRoot(); root != nil {
+			root.ExpandAll()
+		}
 
 		return nil
 	}
@@ -520,6 +543,9 @@ func (x *Xray) gotoCmd(*tcell.EventKey) *tcell.EventKey {
 	spec := x.selectedSpec()
 	if spec == nil {
 		return nil
+	}
+	if x.GetCurrentNode() == x.GetRoot() {
+		return x.rightCmd(nil)
 	}
 	if len(strings.Split(spec.Path(), "/")) == 1 {
 		return nil
@@ -529,22 +555,54 @@ func (x *Xray) gotoCmd(*tcell.EventKey) *tcell.EventKey {
 	return nil
 }
 
+func xrayValidate(q string) (string, error) {
+	if internal.IsLabelSelector(q) {
+		_, err := ui.ExtractLabelSelector(q)
+		return "label", err
+	}
+	if _, ok := internal.IsFuzzySelector(q); ok {
+		return "fuzzy", nil
+	}
+	_, err := regexp.Compile("(?i)" + strings.TrimSpace(strings.TrimPrefix(q, "!")))
+	return "regex", err
+}
+
 func (x *Xray) filter(root *xray.TreeNode) *xray.TreeNode {
 	q := x.CmdBuff().GetText()
-	if x.CmdBuff().Empty() || internal.IsLabelSelector(q) {
+	if root == nil || q == "" || internal.IsLabelSelector(q) {
 		return root
 	}
-
-	x.UpdateTitle()
 	if f, ok := internal.IsFuzzySelector(q); ok {
-		return root.Filter(f, fuzzyFilter)
+		return xrayFilter(root, func(label string) bool { return len(fuzzy.Find(f, []string{label})) > 0 }, false)
 	}
-
-	if internal.IsInverseSelector(q) {
-		return root.Filter(q, rxInverseFilter)
+	rx, err := regexp.Compile("(?i)" + strings.TrimSpace(strings.TrimPrefix(q, "!")))
+	if err != nil {
+		return root
 	}
+	return xrayFilter(root, rx.MatchString, internal.IsInverseSelector(q))
+}
 
-	return root.Filter(q, rxFilter)
+// Keep intermediate nodes and their readiness evidence, including distinct
+// resource kinds with the same name. The watch owns the source tree.
+func xrayFilter(root *xray.TreeNode, match func(string) bool, inverse bool) *xray.TreeNode {
+	var visit func(*xray.TreeNode, bool) *xray.TreeNode
+	visit = func(n *xray.TreeNode, ancestor bool) *xray.TreeNode {
+		found := ancestor || match(n.ID) || match(n.Extras[xray.StatusKey])
+		if inverse && found {
+			return nil
+		}
+		out := n.ShallowClone()
+		for _, child := range n.Children {
+			if c := visit(child, found); c != nil {
+				out.Add(c)
+			}
+		}
+		if out.IsLeaf() && (!n.IsLeaf() || !found && !inverse) {
+			return nil
+		}
+		return out
+	}
+	return visit(root, false)
 }
 
 // TreeNodeSelected callback for node selection.
@@ -566,66 +624,19 @@ func (x *Xray) TreeLoadFailed(err error) {
 	x.treeLoadFailed(err, x.generation.Load(), x.model)
 }
 
-func (x *Xray) update(node *xray.TreeNode) {
+func (x *Xray) update() {
 	generation := x.generation.Load()
 	go x.app.QueueUpdateDraw(func() {
 		if x.generation.Load() == generation {
-			x.applyTree(node)
+			x.applyTree(x.filter(x.snapshot))
+			x.SetTitle(x.styleTitle())
 		}
-	})
-}
-
-// applyTree runs on the terminal dispatcher.
-func (x *Xray) applyTree(node *xray.TreeNode) {
-	root := makeTreeNode(node, x.ExpandNodes(), x.app.Config.K9s.UI.NoIcons, x.app.Styles)
-	if node == nil {
-		x.SetRoot(root)
-		return
-	}
-
-	for _, c := range node.Children {
-		x.hydrate(root, c)
-	}
-	if x.GetSelectedItem() == "" {
-		x.SetSelectedItem(node.Spec().Path())
-	}
-
-	x.SetRoot(root)
-	root.Walk(func(node, parent *tview.TreeNode) bool {
-		spec, ok := node.GetReference().(xray.NodeSpec)
-		if !ok {
-			slog.Error("Expecting a NodeSpec",
-				slogs.FQN, node.GetText(),
-				slogs.RefType, fmt.Sprintf("%T", node.GetReference()),
-			)
-			return false
-		}
-		// BOZO!! Figure this out expand/collapse but the root
-		if parent != nil {
-			node.SetExpanded(x.ExpandNodes())
-		} else {
-			node.SetExpanded(true)
-		}
-
-		if spec.AsPath() == x.GetSelectedItem() {
-			node.SetExpanded(true).SetSelectable(true)
-			x.SetCurrentNode(node)
-		}
-		return true
 	})
 }
 
 // TreeChanged notifies the model data changed.
 func (x *Xray) TreeChanged(node *xray.TreeNode) {
 	x.treeChanged(node, x.generation.Load(), x.model)
-}
-
-func (x *Xray) hydrate(parent *tview.TreeNode, n *xray.TreeNode) {
-	node := makeTreeNode(n, x.ExpandNodes(), x.app.Config.K9s.UI.NoIcons, x.app.Styles)
-	for _, c := range n.Children {
-		x.hydrate(node, c)
-	}
-	parent.AddChild(node)
 }
 
 // SetEnvFn sets the custom environment function.
@@ -636,7 +647,7 @@ func (*Xray) Refresh() {}
 
 // BufferCompleted indicates the buffer was changed.
 func (x *Xray) BufferCompleted(_, _ string) {
-	x.update(x.filter(x.model.Peek()))
+	x.update()
 }
 
 // BufferChanged indicates the buffer was changed.
@@ -779,54 +790,4 @@ func (x *Xray) resourceDelete(gvr *client.GVR, spec *xray.NodeSpec, msg string) 
 		}
 		x.Refresh()
 	}, func() {})
-}
-
-// ----------------------------------------------------------------------------
-// Helpers...
-
-func fuzzyFilter(q, path string) bool {
-	q = strings.TrimSpace(q[2:])
-	mm := fuzzy.Find(q, []string{path})
-
-	return len(mm) > 0
-}
-
-func rxFilter(q, path string) bool {
-	rx := regexp.MustCompile(`(?i)` + q)
-	tokens := strings.Split(path, xray.PathSeparator)
-	for _, t := range tokens {
-		if rx.MatchString(t) {
-			return true
-		}
-	}
-
-	return false
-}
-
-func rxInverseFilter(q, path string) bool {
-	q = strings.TrimSpace(q[1:])
-	rx := regexp.MustCompile(`(?i)` + q)
-	tokens := strings.Split(path, xray.PathSeparator)
-	for _, t := range tokens {
-		if rx.MatchString(t) {
-			return false
-		}
-	}
-
-	return true
-}
-
-func makeTreeNode(node *xray.TreeNode, expanded, showIcons bool, styles *config.Styles) *tview.TreeNode {
-	n := tview.NewTreeNode("No data...")
-	if node != nil {
-		n.SetText(node.Title(showIcons))
-		n.SetReference(node.Spec())
-	}
-	n.SetSelectable(true)
-	n.SetExpanded(expanded)
-	n.SetColor(styles.Xray().CursorColor.Color())
-	n.SetSelectedFunc(func() {
-		n.SetExpanded(!n.IsExpanded())
-	})
-	return n
 }

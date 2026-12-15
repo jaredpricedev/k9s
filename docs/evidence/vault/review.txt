@@ -1,0 +1,27 @@
+ k9+   [RW] CONNECTED ctx:default ns:vault-rehearsal                                   CPU 1%  MEM 14%  F2:destination
+  f2  Full target   esc  Cancel / back
+ VAULT   /   Unseal runbook                                                                          01  REVIEW
+ default   /   vault-rehearsal/vault
+ TLS   vault.vault-rehearsal.svc:8200
+ 3 Pods   1 open   2 sealed   0 blocked   3 of 5 shares
+
+ POD          STATUS       KEYS   DETAIL                                            TARGET
+ vault-0      Skipped        -    Already unsealed                                  hashicorp/vault:1.20.4
+ vault-1      Sealed       0/3    Ready
+ vault-2      Sealed       0/3    Ready                                             UNSEAL POLICY
+                                                                                    One Pod at a time
+                                                                                    Verify before continuing
+                                                                                    Stop on the first error
+
+                                                                                    No shell or saved keys
+                                                                                    No resets or automatic retries
+
+
+
+
+
+
+
+ Check the destination, server image and Pod list before entering shares.
+ Enter Add shares   ^R Recheck   ^T TLS/HTTP   Esc Back
+  <pod>   <vault unseal>

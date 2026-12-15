@@ -19,6 +19,9 @@ func (w *HubbleView) Actions() *ui.KeyActions {
 		{tcell.KeyEnter, "hubble.inspect", "Inspect", ui.ActionInspect, true},
 		{ui.KeyS, "hubble.freeze", "Freeze/Resume", ui.ActionFilter, true},
 		{ui.KeySlash, "hubble.filter", "Filter", ui.ActionFilter, true},
+		{ui.KeyM, "hubble.map", "Toggle flow map", ui.ActionInspect, false},
+		{tcell.KeyF3, "hubble.next-drop", "Next drop or error", ui.ActionNavigate, false},
+		{tcell.KeyF5, "hubble.previous-drop", "Previous drop or error", ui.ActionNavigate, false},
 		{ui.Key1, "hubble.source-pod", "Source pod", ui.ActionNavigate, false},
 		{ui.Key2, "hubble.destination-pod", "Destination pod", ui.ActionNavigate, false},
 		{ui.KeyR, "hubble.reconnect", "Reconnect", ui.ActionNavigate, true},
@@ -29,9 +32,18 @@ func (w *HubbleView) Actions() *ui.KeyActions {
 		key := item.key
 		action := ui.NewKeyAction(item.label, func(*tcell.EventKey) *tcell.EventKey { return w.key(actionEvent(key)) }, item.visible)
 		action.ID, action.Category = item.id, item.category
+		if key == ui.KeyM {
+			action.Availability = w.mapAvailability
+		}
+		if key == tcell.KeyF3 || key == tcell.KeyF5 {
+			action.Availability = func() string { _, reason := w.nextFlag(key == tcell.KeyF5); return reason }
+		}
 		if key == tcell.KeyEnter || key == ui.Key1 || key == ui.Key2 {
 			action.Availability = func() string {
 				row, _ := w.table.GetSelection()
+				if key == tcell.KeyEnter && w.mode == hubbleMapMode && row > 0 && row <= len(w.links) {
+					return ""
+				}
 				if key == tcell.KeyEnter && w.mode == hubblePeersMode && row > 0 && row <= len(w.peers) {
 					return ""
 				}

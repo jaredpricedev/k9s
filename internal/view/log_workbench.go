@@ -715,6 +715,7 @@ const logWorkbenchHelp = `Log workbench · capture continues in every mode
 /      typed AND query or raw regex; Enter applies; invalid query keeps prior results
        Example: level>=error AND http.status>=500
        Submit -healthz, then -readiness to stack literal exclusions
+F3/F5  next/previous warning or error in visible entries (freezes live view)
 Enter  full-width selected entry detail / pattern drilldown / choose bucket or session
 Esc/q  cancel prompt or disk operation; return to live entries; then leave logs
 ↑/↓, j/k, PgUp/PgDn, Home/End  freeze displayed entries and navigate; s toggles frozen/live
@@ -772,6 +773,9 @@ func (w *logWorkbench) key(evt *tcell.EventKey) *tcell.EventKey {
 			return w.owner.resetCmd(evt)
 		}
 		return evt
+	}
+	if w.logNavigationKey(evt.Key()) {
+		return nil
 	}
 	key := evt.Rune()
 	if evt.Key() == tcell.KeyEscape || key == 'q' {
@@ -1170,10 +1174,14 @@ func (w *logWorkbench) register() {
 		{tcell.KeyEnter, "Inspect entry"}, {ui.KeyC, "Copy entry safely"}, {ui.KeyM, "Mark entry range"},
 		{tcell.KeyCtrlS, "Export visible entries safely"}, {ui.KeyS, "Freeze/Resume"},
 		{tcell.KeyCtrlR, "Start raw recording"},
+		{tcell.KeyF3, "Next warning or error"}, {tcell.KeyF5, "Previous warning or error"},
 	} {
 		key := item.key
 		action := ui.NewKeyAction(item.label, func(e *tcell.EventKey) *tcell.EventKey { return w.key(e) }, key == ui.KeyS || key == ui.KeyC || key == tcell.KeyEnter)
 		action.ID = "logs." + action.ID
+		if key == tcell.KeyF3 || key == tcell.KeyF5 {
+			action.Availability = w.warningAvailability
+		}
 		if key == ui.KeyC || key == ui.KeyM || key == tcell.KeyCtrlS {
 			action.Availability = w.entryAvailability
 		}

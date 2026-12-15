@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright Authors of K9s
+// Modified for k9+; see NOTICE.
 
 package view
 
@@ -187,32 +188,31 @@ func (p *Pod) killCmd(evt *tcell.EventKey) *tcell.EventKey {
 		return evt
 	}
 
-	res, err := dao.AccessorFor(p.App().factory, p.GVR())
+	operation, err := captureOperation(p)
 	if err != nil {
 		p.App().Flash().Err(err)
 		return nil
 	}
-	nuker, ok := res.(dao.Nuker)
-	if !ok {
-		p.App().Flash().Err(fmt.Errorf("expecting a nuker for %q", p.GVR()))
+	targets, err := captureOperationTargets(p, operation.context, selections)
+	if err != nil {
+		p.App().Flash().Err(err)
 		return nil
 	}
+	subject := selections[0]
 	if len(selections) > 1 {
-		p.App().Flash().Infof("Delete %d marked %s", len(selections), p.GVR())
-	} else {
-		p.App().Flash().Infof("Delete resource %s %s", p.GVR(), selections[0])
+		subject = fmt.Sprintf("%d marked Pods", len(selections))
 	}
-	p.GetTable().ShowDeleted()
-	for _, path := range selections {
-		if err := nuker.Delete(context.Background(), path, nil, dao.NowGrace); err != nil {
-			p.App().Flash().Errf("Delete failed with %s", err)
-		} else {
-			p.App().factory.DeleteForwarder(path)
-		}
-		p.GetTable().DeleteMark(path)
-	}
-	p.Refresh()
-
+	msg := fmt.Sprintf("Delete %s with a 1-second grace period?%s\nContext: %s\n%s", subject,
+		hiddenMarkWarning(p.GetTable()), operation.context, operationDestination(targets))
+	styles := p.App().Styles.Dialog()
+	dialog.ShowConfirm(&styles, p.App().Content.Pages, "Confirm Kill", msg, func() {
+		operation.submit("Kill", targets, func(ctx context.Context, target SelectedResourceTarget) error {
+			return operation.delete(ctx, target, nil, dao.NowGrace)
+		}, func(target SelectedResourceTarget) {
+			p.App().factory.DeleteForwarder(target.Path())
+			p.GetTable().DeleteMark(target.Path())
+		})
+	}, func() {})
 	return nil
 }
 

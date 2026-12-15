@@ -19,9 +19,10 @@ import (
 type Crumbs struct {
 	*tview.TextView
 
-	styles *config.Styles
-	stack  *model.Stack
-	width  int
+	styles       *config.Styles
+	stack        *model.Stack
+	width        int
+	naturalWidth int
 }
 
 // NewCrumbs returns a new breadcrumb view.
@@ -72,6 +73,9 @@ func (c *Crumbs) Draw(screen tcell.Screen) {
 	c.TextView.Draw(screen)
 }
 
+// NaturalWidth includes padding and the complete breadcrumb trail.
+func (c *Crumbs) NaturalWidth() int { return c.naturalWidth }
+
 // Refresh updates view with new crumbs.
 func (c *Crumbs) refresh(crumbs []string) {
 	c.Clear()
@@ -81,6 +85,7 @@ func (c *Crumbs) refresh(crumbs []string) {
 		labels[i] = strings.Join(strings.Fields(strings.ToLower(crumb)), " ")
 		total += runewidth.StringWidth(labels[i]) + 5
 	}
+	c.naturalWidth = total + 2
 	if c.width > 0 && total > c.width && len(labels) > 0 {
 		last := len(labels) - 1
 		start, used := last, runewidth.StringWidth(labels[last])+5

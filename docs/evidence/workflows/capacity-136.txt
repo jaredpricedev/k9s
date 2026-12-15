@@ -1,0 +1,34 @@
+ k9+   [RO] CONNECTED ctx:demo-dev ns:apps                                                           metrics:unavailable  F2:destination
+  enter  Filter   /  Filter Mode   r  Refresh capacity evidence   tab  Next capacity tab   esc  Back         ctrl+o  Actions   ?  Help
+Capacity review / apps/investigation-api
+Captured 01:54:07Z | demo-dev
+Read only | partial evidence | 6: sources
+[1 Overview]  2 Pods  3 Admission  4 Scaling  5 Nodes  6 Evidence  7 Request fit
+0 Pending Pods | partial evidence
+Requests: CPU 250m | memory 128Mi                                                                           SECTIONS
+Scheduling reservation: CPU 250m | memory 128Mi                                                             > 1  Overview
+Reported limits: CPU 1 | memory 256Mi | 2 unset/zero limits                                                   2  Pods
+Usage: N/A (0/1 fresh complete Pods)                                                                          3  Admission
+Usage totals cover measured Pods only; missing/stale samples are not zero.                                    4  Scaling
+Scope totals: 1 visible nonterminal Pods (complete).                                                          5  Nodes
+                                                                                                              6  Evidence
+Next evidence checks                                                                                          7  Request fit
+- Compare Admission and Scaling evidence; no blocker was established in this page.
+Node visibility: 1 nodes (complete); review Nodes for allocatable/taints.                                   RETAINED RECORDS
+Aggregate resources do not prove schedulability. No free-CPU estimate is made.                              Pods                    1
+History: not configured; observed usage is a current sample, not a trend.                                   Nodes                   1
+                                                                                                            Quotas                  0
+                                                                                                            Limit ranges            0
+                                                                                                            Autoscalers             0
+                                                                                                            Recommendations         0
+                                                                                                            Source results          8
+
+
+
+
+
+
+
+                                                                                                            F4  Hide summary
+Tab next   r refresh   7 Request fit   / search   F4 summary   Esc back
+                                        😎 INFO: Snapshot retained · r refreshes the observation

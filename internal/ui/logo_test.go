@@ -18,7 +18,7 @@ func TestNewLogoView(t *testing.T) {
 	v.Reset()
 
 	assert.Contains(t, v.Logo().GetText(false), "██")
-	assert.Equal(t, 10, strings.Count(v.Logo().GetText(false), "[#79c7d4::b]"))
+	assert.Equal(t, 10, strings.Count(v.Logo().GetText(false), "[#65e3ff::b]"))
 	assert.Empty(t, v.Status().GetText(false))
 }
 
@@ -27,19 +27,19 @@ func TestLogoStatus(t *testing.T) {
 		logo, msg, e string
 	}{
 		"info": {
-			"[#91b8ec::b]",
+			"[#89b6ff::b]",
 			"blee",
-			"[#e1e7e3::b]blee\n",
+			"[#e8edff::b]blee\n",
 		},
 		"warn": {
-			"[#e7bd73::b]",
+			"[#ffc773::b]",
 			"blee",
-			"[#e1e7e3::b]blee\n",
+			"[#e8edff::b]blee\n",
 		},
 		"err": {
-			"[#ef8278::b]",
+			"[#ff849c::b]",
 			"blee",
-			"[#e1e7e3::b]blee\n",
+			"[#e8edff::b]blee\n",
 		},
 	}
 

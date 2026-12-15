@@ -26,6 +26,8 @@ import (
 const (
 	fleetActorPrimaryContext = "primary"
 	fleetActorPeerContext    = "peer"
+	fleetAvailableField      = "availableReplicas"
+	fleetReadyField          = "readyReplicas"
 )
 
 func fleetViewFixture(t *testing.T) *fleetWorkspace {
@@ -187,4 +189,58 @@ func TestFleetActorSnapshotsNeverSwitchGlobalContext(t *testing.T) {
 	reloaded, err := clientcmd.LoadFromFile(path)
 	require.NoError(t, err)
 	require.Equal(t, fleetActorPrimaryContext, reloaded.CurrentContext)
+}
+
+func TestFleetComparisonMatchesFactsByKeyAndFiltersLocally(t *testing.T) {
+	v := fleetViewFixture(t)
+	fresh := *v.snapshot
+	fresh.Observations[0].Context = fleetActorPrimaryContext
+	fresh.Scope.Contexts[0] = fleetActorPrimaryContext
+	v.scope.Contexts[0] = fleetActorPrimaryContext
+	image := fresh.Observations[0].Facts[0]
+	ready := fleet.Fact{Category: "reported status", Name: fleetReadyField, Value: "3"}
+	extra := fleet.Fact{Category: "reported status", Name: fleetAvailableField, Value: "3"}
+	fresh.Observations[0].Facts = []fleet.Fact{image, ready, extra}
+	image.Value = "api:v3"
+	fresh.Observations[1].Facts = []fleet.Fact{ready, image}
+	v.accept(&fresh, nil)
+	frame := drawnText(t, v, 120, 30)
+	saveResponsiveFrame(t, "fleet-facts-120x30", frame)
+	for _, want := range []string{"1 different", "1 equal", "1 unknown", "api:v2", "api:v3", "Not observed", fleetReadyField, fleetAvailableField} {
+		require.Contains(t, frame, want)
+	}
+	v.loader = func(context.Context, fleet.Scope) (*fleet.Snapshot, error) { panic("view toggle must not collect") }
+	action, ok := v.actions.Get(ui.KeyD)
+	require.True(t, ok)
+	key := tcell.NewEventKey(tcell.KeyRune, 'd', tcell.ModNone)
+	v.cmdBuff.SetActive(true)
+	require.Same(t, key, action.Action(key))
+	require.False(t, v.differencesOnly)
+	v.cmdBuff.SetActive(false)
+	v.BufferCompleted("api", "")
+	require.Nil(t, action.Action(key))
+	require.Equal(t, "api", v.inspectionQuery)
+	frame = drawnText(t, v, 80, 24)
+	saveResponsiveFrame(t, "fleet-diff-80x24", frame)
+	require.Regexp(t, `api:v2 +\| api:v3`, frame)
+	require.Contains(t, frame, fleetAvailableField)
+	require.NotContains(t, frame, fleetReadyField)
+	require.Contains(t, frame, "d all fields")
+	require.Nil(t, action.Action(key))
+	require.Contains(t, drawnText(t, v, 120, 30), fleetReadyField)
+}
+
+func TestFleetComparisonPreservesLongValuesAndAmbiguousFields(t *testing.T) {
+	v := fleetViewFixture(t)
+	snapshot := *v.snapshot
+	image := snapshot.Observations[0].Facts[0]
+	image.Value = "registry.example.test/app@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+	snapshot.Observations[0].Facts = []fleet.Fact{image, image}
+	snapshot.Observations[1].NamespaceUID = "alias"
+	snapshot.Observations[0].NamespaceUID = "alias"
+	v.accept(&snapshot, nil)
+	require.Equal(t, 1, v.comparison.unknown)
+	require.Zero(t, v.comparison.differ)
+	require.Contains(t, drawnText(t, v, 120, 30), "alias one cluster")
+	require.Contains(t, v.text.GetText(true), image.Value)
 }

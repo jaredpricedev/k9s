@@ -8,12 +8,14 @@ import (
 	"strings"
 	"time"
 
+	"github.com/derailed/k9s/internal/config"
 	"github.com/derailed/k9s/internal/inspect"
 	"github.com/derailed/k9s/internal/review"
 	"github.com/derailed/k9s/internal/ui"
 	"github.com/derailed/tview"
 )
 
+const jobHistoryLabel, jobDetailsHint = "History  ", "v details"
 const jobReviewIndent, jobReviewSelectedMarker = "  ", "> "
 
 func (v *jobReviewView) render() {
@@ -82,7 +84,7 @@ func (v *jobReviewView) renderChrome() {
 	first := "Job review · " + identity.Path() + " · " + identity.Context
 	second, third := "No observation obtained yet", "READ ONLY · bounded Job evidence"
 	if v.snapshot != nil {
-		second = fmt.Sprintf("UID %s · captured %s · age %s", identity.UID, v.snapshot.CapturedAt.Format("15:04:05Z"),
+		second = fmt.Sprintf("UID %s · captured %s · age %s", identity.UID, v.snapshot.CapturedAt.UTC().Format(releaseTimeUTC),
 			investigationAge(v.snapshot.CapturedAt, time.Now()))
 		third = rolloutCoverageLine(v.snapshot.Coverage, width)
 	}
@@ -100,18 +102,65 @@ func (v *jobReviewView) renderChrome() {
 	if v.bodyRows > 0 && v.bodyRows < 10 && (v.refreshFailure != "" || !v.destinationCurrent() || v.selectionNotice != "") {
 		first = third
 	}
-	v.identityBar.SetText(detailStyled(p.Focus.String(), "b", fitInvestigation(first, width)) + "\n" +
-		detailStyled(p.Muted.String(), "", fitInvestigation(second, width)) + "\n" +
-		detailStyled(p.Warning.String(), "", fitInvestigation(third, width)))
-	v.tabsBar.SetText(ui.TaskTabs(jobReviewTabs, v.activeTab, width))
-	footer := "Enter inspect · j/k select · l Pod logs · o source actions · v details · r refresh · ? help"
-	if width < 80 {
-		footer = "Enter inspect · v details · r refresh · ? help"
+	v.identityBar.SetText(releaseIdentity(v.app, first, second, third, width))
+	v.tabsBar.SetText(releaseTabs(v.app, jobReviewTabs, v.activeTab, width))
+	keys := []string{"Enter inspect runs", releaseRefresh, "o source", jobDetailsHint}
+	switch v.activeTab {
+	case 1:
+		keys = []string{"j/k select", "Enter inspect", jobDetailsHint, releaseRefresh, "3 pods"}
+	case 2:
+		keys = []string{"j/k select", "l logs", "Enter inspect", jobDetailsHint, releaseRefresh}
+	case 3, 4:
+		keys = []string{releaseSearch, "n/N matches", releaseRefresh, "o source"}
 	}
-	if width < 50 {
-		footer = "v details · r refresh · ? help"
+	v.footer.SetText(releaseKeys(v.app, width, "? help", keys...))
+}
+
+// The API can prune CronJob history. Encode only the bounded retained runs,
+// never inferred time slots or completion based on a failed Pod attempt.
+func jobRunHistory(runs []review.JobRun, width int) string {
+	n := min(len(runs), max(0, width-10))
+	if n < 2 || width < 54 {
+		return ""
 	}
-	v.footer.SetText(detailStyled(p.Muted.String(), "", footer))
+	var strip strings.Builder
+	for index := range n {
+		state, _ := runs[index].Outcome()
+		switch state {
+		case review.JobOutcomeSucceeded:
+			strip.WriteByte('+')
+		case review.JobOutcomeFailed:
+			strip.WriteByte('!')
+		case review.JobOutcomeRunning:
+			strip.WriteByte('~')
+		case review.JobOutcomeSuspended:
+			strip.WriteByte('s')
+		default:
+			strip.WriteByte('?')
+		}
+	}
+	return fmt.Sprintf("RETAINED RUNS   newest first   %d of %d\n%s%s\n"+
+		"+ passed  ! failed  ~ running  s suspended  ? unknown\n", n, len(runs), jobHistoryLabel, strip.String())
+}
+
+func jobHistoryMarkup(p *config.SemanticPalette, line string) string {
+	var b strings.Builder
+	b.WriteString(jobHistoryLabel)
+	for _, symbol := range strings.TrimPrefix(line, jobHistoryLabel) {
+		color := p.Unknown
+		switch symbol {
+		case '+':
+			color = p.Healthy
+		case '!':
+			color = p.Failure
+		case '~':
+			color = p.Progress
+		case 's':
+			color = p.Warning
+		}
+		b.WriteString(detailStyled(ui.ReadableTag(color, p.Canvas), "b", string(symbol)))
+	}
+	return b.String()
 }
 
 func jobReviewOverview(s *review.JobReviewSnapshot, width, rows int) string {
@@ -128,7 +177,7 @@ func jobReviewOverview(s *review.JobReviewSnapshot, width, rows int) string {
 		fmt.Fprintln(&b, fitInvestigation(label+" · "+rolloutKnown(s.Schedule.Concurrency), width))
 		if rows >= 10 {
 			fmt.Fprintln(&b, fitInvestigation("Schedule: "+s.Schedule.Expression+" · "+rolloutKnown(s.Schedule.TimeZone), width))
-			fmt.Fprintf(&b, "Start deadline %ss · Job deadline %ss\n", rolloutCount(s.Schedule.StartingDeadline), rolloutCount(s.Schedule.JobDeadline))
+			fmt.Fprintf(&b, "Deadlines in seconds   Start %s   Job %s\n", rolloutCount(s.Schedule.StartingDeadline), rolloutCount(s.Schedule.JobDeadline))
 		}
 	}
 	if len(s.Runs) > 0 {
@@ -138,6 +187,9 @@ func jobReviewOverview(s *review.JobReviewSnapshot, width, rows int) string {
 		fmt.Fprintln(&b, fitInvestigation("Reason: "+reason, width))
 		fmt.Fprintln(&b, fitInvestigation(jobRunCounts(run), width))
 		if rows >= 10 {
+			if run.Completions != nil {
+				fmt.Fprintln(&b, releaseMeter("SUCCEEDED", run.Succeeded, run.Completions, width))
+			}
 			fmt.Fprintln(&b, fitInvestigation("Start: "+fullAt(run.StartedAt)+" · completion: "+fullAt(run.CompletedAt), width))
 		}
 	} else {
@@ -153,6 +205,9 @@ func jobReviewOverview(s *review.JobReviewSnapshot, width, rows int) string {
 	fmt.Fprintln(&b, fitInvestigation(gap, width))
 	if rows >= 10 && s.Schedule != nil && len(s.Schedule.Preview.Times) > 0 {
 		fmt.Fprintln(&b, fitInvestigation("Preview only: "+s.Schedule.Preview.Times[0].Format(time.RFC3339), width))
+	}
+	if rows >= 14 {
+		b.WriteString(jobRunHistory(s.Runs, width))
 	}
 	next := "2 Runs · 3 Pods/logs · 4 preview · o actions"
 	if width < 50 {
@@ -170,7 +225,12 @@ func jobReviewRuns(s *review.JobReviewSnapshot, selected, width, rows int) strin
 	limit := max(1, min(8, rows-6))
 	start := max(0, selected-limit+1)
 	columns := []int{max(3, width-14), 12}
-	fmt.Fprintln(&b, tableRow([]string{"JOB", "OUTCOME"}, columns))
+	headings := []string{"JOB", "OUTCOME"}
+	if width >= 72 {
+		columns = []int{width - 39, 22, 13}
+		headings = []string{"JOB", "STARTED (UTC)", "OUTCOME"}
+	}
+	fmt.Fprintln(&b, tableRow(headings, columns))
 	for index := start; index < min(len(s.Runs), start+limit); index++ {
 		run := &s.Runs[index]
 		marker := jobReviewIndent
@@ -178,7 +238,11 @@ func jobReviewRuns(s *review.JobReviewSnapshot, selected, width, rows int) strin
 			marker = jobReviewSelectedMarker
 		}
 		state, _ := run.Outcome()
-		fmt.Fprintln(&b, tableRow([]string{marker + run.Identity.Name, state}, columns))
+		values := []string{marker + run.Identity.Name, state}
+		if width >= 72 {
+			values = []string{marker + run.Identity.Name, fullAt(run.StartedAt), jobOutcomeMarker(state) + " " + state}
+		}
+		fmt.Fprintln(&b, tableRow(values, columns))
 	}
 	if len(s.Runs) > limit {
 		fmt.Fprintf(&b, "j/k: %d retained runs · newest first\n", len(s.Runs))
@@ -197,7 +261,7 @@ func jobReviewPods(s *review.JobReviewSnapshot, selected, width, rows int) strin
 	if len(s.Pods) == 0 {
 		return "[?] No verified owned Pod obtained.\nMissing Pods do not imply no logs.\n5 Evidence shows coverage; r explicitly refreshes."
 	}
-	limit := max(1, min(8, rows-5))
+	limit := max(1, min(8, rows-6))
 	start := max(0, selected-limit+1)
 	columns := []int{max(3, width-12), 10}
 	fmt.Fprintln(&b, tableRow([]string{"POD", "PHASE"}, columns))
@@ -213,6 +277,12 @@ func jobReviewPods(s *review.JobReviewSnapshot, selected, width, rows int) strin
 		fmt.Fprintf(&b, "j/k: %d retained UID-owned Pods\n", len(s.Pods))
 	}
 	pod := &s.Pods[selected]
+	for index := range s.Runs {
+		if pod.JobUID != "" && s.Runs[index].Identity.UID == pod.JobUID {
+			fmt.Fprintln(&b, fitInvestigation("Owner Job   "+s.Runs[index].Identity.Name, width))
+			break
+		}
+	}
 	fmt.Fprintln(&b, fitInvestigation("Owner Job UID: "+pod.JobUID, width))
 	fmt.Fprintln(&b, fitInvestigation("l opens selected Pod logs · Enter inspect", width))
 	fmt.Fprintln(&b, fitInvestigation("v exact declared image / runtime imageID", width))

@@ -148,3 +148,47 @@ func TestStreamResizeDrawDoesNotReenterApplicationFocus(t *testing.T) {
 		})
 	}
 }
+
+func TestLogWarningJumpsRespectPresentedScope(t *testing.T) {
+	w := testWorkbench(t)
+	w.resume()
+	seedWorkbench(w)
+	require.True(t, w.follow)
+	require.Equal(t, uint64(3), w.selected)
+	w.notice = "Use ? for help"
+	first := w.table.GetCell(1, 0)
+	w.key(tcell.NewEventKey(tcell.KeyF3, 0, tcell.ModNone))
+	require.False(t, w.follow)
+	require.Same(t, first, w.table.GetCell(1, 0), "jump must reuse displayed cells")
+	for _, width := range []int{80, 120} {
+		frame := drawnText(t, w, width, 20)
+		require.Contains(t, frame, "F3/F5")
+		require.Contains(t, frame, "s resume")
+	}
+	require.Equal(t, uint64(2), w.selected)
+	w.ingest([]logstream.Entry{logstream.Parse(logstream.Source{Pod: "a", Container: "main"}, time.Now(), "level=error msg=later")})
+	w.flush()
+	w.key(tcell.NewEventKey(tcell.KeyF5, 0, tcell.ModNone))
+	require.Equal(t, uint64(3), w.selected)
+	require.Len(t, w.rows, 3)
+	require.NoError(t, w.filter(testErrorQuery))
+	w.render()
+	w.jumpWarning(false)
+	require.Equal(t, uint64(2), w.selected)
+	require.Len(t, w.rows, 1)
+	w.mode = modeDetail
+	require.NotEmpty(t, w.warningAvailability())
+	w.jumpWarning(true)
+	require.Equal(t, modeDetail, w.mode)
+}
+
+func TestNoWarningJumpKeepsLiveTail(t *testing.T) {
+	w := testWorkbench(t)
+	w.resume()
+	w.ingest([]logstream.Entry{logstream.Parse(logstream.Source{Pod: "a"}, time.Now(), "level=info msg=ready")})
+	w.flush()
+	w.render()
+	require.NotEmpty(t, w.warningAvailability())
+	w.jumpWarning(false)
+	require.True(t, w.follow)
+}

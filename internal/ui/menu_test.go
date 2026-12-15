@@ -25,9 +25,9 @@ func TestNewMenu(t *testing.T) {
 		{Mnemonic: "0", Description: "zero", Visible: true},
 	})
 
-	assert.Equal(t, " [#b6a3df:-:b]<0> [#e1e7e3:-:-]zero ", v.GetCell(0, 0).Text)
-	assert.Equal(t, " [#79c7d4:-:b]<a> [#e1e7e3:-:-]bleeA ", v.GetCell(0, 1).Text)
-	assert.Equal(t, " [#79c7d4:-:b]<b> [#e1e7e3:-:-]bleeB ", v.GetCell(1, 1).Text)
+	assert.Equal(t, " [#c3a0ff:-:b]<0> [#e8edff:-:-]zero ", v.GetCell(0, 0).Text)
+	assert.Equal(t, " [#65e3ff:-:b]<a> [#e8edff:-:-]bleeA ", v.GetCell(0, 1).Text)
+	assert.Equal(t, " [#65e3ff:-:b]<b> [#e8edff:-:-]bleeB ", v.GetCell(1, 1).Text)
 }
 
 func TestMenuFitsDescriptionsWithoutLosingShortcutColumns(t *testing.T) {

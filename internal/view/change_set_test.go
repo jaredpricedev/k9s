@@ -405,3 +405,28 @@ func TestChangeSetBrowsingAndCancelNeverAutomaticallyPrepareAdmission(t *testing
 	require.Zero(t, preparations)
 	require.Len(t, dyn.Actions(), before)
 }
+
+func TestChangeSetFilterReportsHiddenSelectionAndClearsInvisibleCursor(t *testing.T) {
+	v, dyn := changeSetViewFixture(t)
+	drawnText(t, v, 80, 24)
+	space := tcell.NewEventKey(tcell.KeyRune, ' ', tcell.ModNone)
+	v.tableKey(space)
+	require.True(t, v.selected[0])
+	v.BufferCompleted("denied-worker", "")
+	require.Contains(t, drawnText(t, v, 80, 24), "1 selected · 1 hidden")
+	v.BufferCompleted("no-such-worker", "")
+	require.Equal(t, -1, v.focusedEntry)
+	require.Error(t, v.SelectedResource().Err())
+	v.tableKey(space)
+	require.False(t, v.selected[1])
+	require.True(t, v.selected[0])
+	v.BufferCompleted("", "")
+	require.Equal(t, 0, v.focusedEntry)
+	require.NotContains(t, drawnText(t, v, 80, 24), "1 hidden")
+	v.app.Config.K9s.ReadOnly = true
+	frame := drawnText(t, v, 80, 24)
+	require.Contains(t, frame, "READ ONLY")
+	require.NotContains(t, frame, "a review apply")
+	require.NotContains(t, frame, "p preview")
+	require.Zero(t, persistentRecoveryRequests(dyn))
+}

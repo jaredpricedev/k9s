@@ -12,6 +12,17 @@ import (
 func (p *Pulse) rebindSession(namespace string) {
 	p.model = model.NewPulse(p.GVR())
 	p.model.SetNamespace(namespace)
+	clear(p.history)
+	for gvr := range p.healthPoints {
+		point := p.healthPoints[gvr]
+		if point.HasValue() && point.Namespace == p.model.GetNamespace() {
+			point.State, point.Failure = model.HealthStale, model.HealthUnavailable
+			point.Message = "Session reconnected, waiting for a fresh read"
+		} else {
+			point = model.HealthPoint{GVR: gvr, Namespace: p.model.GetNamespace(), State: model.HealthLoading}
+		}
+		p.healthPoints[gvr] = point
+	}
 	source := p.metricsSample.Source
 	if source == "" {
 		source = client.NodeMetricsSource

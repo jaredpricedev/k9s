@@ -108,6 +108,7 @@ func NewPrompt(app *App, noIcons bool, styles *config.Styles) *Prompt {
 	p.SetWrap(true)
 	p.SetDynamicColors(true)
 	p.SetBorder(true)
+	p.SetTitleAlign(tview.AlignLeft)
 	p.SetBorderPadding(0, 0, 1, 1)
 	styles.AddListener(&p)
 	p.SetInputCapture(p.keyboard)
@@ -297,8 +298,11 @@ func (p *Prompt) write(text, suggest string) {
 			text += " [" + p.styles.Semantic().Failure.String() + "::-]  " + tview.Escape(err.Error()) + " · previous results retained[-::-]"
 		}
 	}
+	if p.filterValidator == nil {
+		text = tview.Escape(text)
+	}
 	if suggest != "" {
-		text += fmt.Sprintf("[%s::-]%s", p.styles.Prompt().SuggestColor, suggest)
+		text += fmt.Sprintf("[%s::-]%s", p.styles.Prompt().SuggestColor, tview.Escape(suggest))
 	}
 	p.StylesChanged(p.styles)
 	_, _ = fmt.Fprintf(p, defaultPrompt, p.icon, p.prefix, text)
@@ -329,6 +333,10 @@ func (p *Prompt) BufferActive(activate bool, kind model.BufferKind) {
 		p.SetBorder(true)
 		p.SetTextColor(p.styles.FgColor())
 		p.SetBorderColor(p.colorFor(kind))
+		p.SetTitleColor(p.colorFor(kind))
+		if kind == model.CommandBuffer {
+			p.SetTitle(" Command ")
+		}
 		p.icon, p.prefix = p.prefixesFor(kind)
 		p.activate()
 		return

@@ -1,0 +1,34 @@
+ k9+   [RO] CONNECTED ctx:demo-dev ns:apps                                                           metrics:unavailable  F2:destination
+  enter  View   d  Describe   /  Filter Mode   l  Logs   esc  Filter Reset                                   ctrl+o  Actions   ?  Help
+  pods(apps)[22]                                        ──────┃───┃───────┃─┃─  4 flagged    INSPECTOR
+                                                                                             apps/checkout-api-5d9cf56d7b-jz2vf
+    NAME↑                             READY STATUS             RESTARTS CPU MEM AGE
+    account-api-6ff54┌ Resources  demo-dev ───────────────────────────────────────────────────────────────────────┐BackOff
+    account-api-6ff54│ / Type to search                                                                21 results │
+    account-api-6ff54│ All  Pinned  Workload  Network  Storage  Config  Cluster  Custom                           │
+    billing-events-68│                                                                                            │
+    cache-primary-0  │ >  Workload  Deployment                                               :apps/v1/deployments │9
+    cache-replica-0  │    Workload  Pod                                                                  :v1/pods │
+  > checkout-api-5d9c│    Config    Secret                                                            :v1/secrets │
+    checkout-api-5d9c│    Cluster   Namespace                                                      :v1/namespaces │
+    currency-worker-9│    Cluster   Node                                                                :v1/nodes │
+    dashboard-655ccfd│    Cluster   NodeMetrics                                     :metrics.k8s.io/v1beta1/nodes │
+    email-outbox-5695│    Cluster   PodMetrics                                       :metrics.k8s.io/v1beta1/pods │
+    gateway-7bc6fd7dc│    Cluster   SelfSubjectAccessReview     :authorization.k8s.io/v1/selfsubjectaccessreviews │
+    gateway-7bc6fd7dc│    Custom    Bucket                                   :source.toolkit.fluxcd.io/v1/buckets │failed: 0 of 1
+    inventory-db-0   │    Custom    Certificate                                  :cert-manager.io/v1/certificates │
+    inventory-sync-68│    Custom    CertificateRequest                    :cert-manager.io/v1/certificaterequests │
+    order-api-5f7cdf6│    Custom    Challenge                                 :acme.cert-manager.io/v1/challenges │ermination
+    order-api-5f7cdf6│    Custom    ClusterIssuer                              :cert-manager.io/v1/clusterissuers │
+    payment-scheduler│    Custom    GitRepository                    :source.toolkit.fluxcd.io/v1/gitrepositories │
+    product-catalog-7│    Custom    HelmChart                             :source.toolkit.fluxcd.io/v1/helmcharts │
+    recommendation-ap│    Custom    HelmRelease                           :helm.toolkit.fluxcd.io/v2/helmreleases │
+    search-indexer-58│                                                                                            │
+    session-store-0  │ Open apps/v1/deployments in the current context                                            │
+                     │ Enter Open   Esc Close   Tab Category   Ctrl-P Pin   Ctrl-U Clear                          │
+                     └────────────────────────────────────────────────────────────────────────────────────────────┘
+
+
+
+  F4 Hide inspector   F3 Next fault   F6 Pod board   F5 Previous   Ctrl-Z Faults   7 / 22
+  <pod>
