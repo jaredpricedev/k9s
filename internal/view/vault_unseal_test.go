@@ -97,3 +97,20 @@ func TestVaultFullDestinationAndAvailability(t *testing.T) {
 	v.app.Config.K9s.ReadOnly = true
 	require.Equal(t, vaultReadOnly, vaultAvailability(&target, v.app))
 }
+
+func TestVaultLayoutFollowsStageAndAvailableHeight(t *testing.T) {
+	v := vaultFixture(t)
+	v.plan.Nodes = append(v.plan.Nodes, vault.Node{Name: "vault-2", State: vault.StateSealed})
+	for _, size := range [][2]int{{136, 34}, {80, 24}, {60, 15}, {116, 27}} {
+		w, h := size[0], size[1]
+		frame := drawnText(t, v, w, h)
+		for _, word := range []string{"REVIEW", "vault-0", "vault-2", "2 sealed", "3 of 5 shares", "Enter Add shares"} {
+			require.Contains(t, frame, word)
+		}
+		vaultPress(v, tcell.KeyEnter)
+		frame = drawnText(t, v, w, h)
+		require.Contains(t, frame, "F9 Unseal 2")
+		require.Contains(t, frame, "Paste share")
+		vaultPress(v, tcell.KeyEscape)
+	}
+}

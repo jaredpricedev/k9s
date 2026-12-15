@@ -67,7 +67,7 @@ func (b *Browser) restoreSessionSelection() {
 	current := selectedResourceForPath(b, target.Context, target.Path())
 	if target.UID == "" || current.Err() != nil || current.UID != target.UID {
 		b.ClearSelection()
-		b.app.Flash().Warn("Selection changed or is unavailable after reconnect; select the current resource.")
+		b.app.Flash().Warn("Selection changed. Check the current row before acting.")
 		return
 	}
 	for row := 1; row < b.GetRowCount(); row++ {

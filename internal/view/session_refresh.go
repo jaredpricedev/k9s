@@ -234,6 +234,7 @@ func (a *App) replaceSession(request connectionHealthRequest, conn client.Connec
 		a.sessionMu.Unlock()
 		return err
 	}
+	a.resourceTabs = resourceTabSet{}
 	a.factory = watch.NewFactory(conn)
 	dao.MetaAccess.InvalidateRequests()
 	if a.command != nil {

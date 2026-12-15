@@ -13,7 +13,7 @@ import (
 func Test_newStyle(t *testing.T) {
 	s := newStyle()
 
-	assert.Equal(t, Color("#0b0e11"), s.Body.BgColor)
-	assert.Equal(t, Color("#e1e7e3"), s.Body.FgColor)
-	assert.Equal(t, Color("#e1e7e3"), s.Frame.Status.NewColor)
+	assert.Equal(t, Color("#0b0e1c"), s.Body.BgColor)
+	assert.Equal(t, Color("#e8edff"), s.Body.FgColor)
+	assert.Equal(t, Color("#e8edff"), s.Frame.Status.NewColor)
 }

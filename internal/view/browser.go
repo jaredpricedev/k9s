@@ -118,6 +118,13 @@ func (b *Browser) Init(ctx context.Context) error {
 	native := !dao.IsK9sMeta(b.meta)
 	if g := b.GVR().String(); native || g == client.HmGVR.String() || g == client.HmhGVR.String() || g == client.FluxGVR.String() {
 		b.EnableExplorer()
+		b.bindQuickLook()
+		if dao.IsK8sMeta(b.meta) {
+			b.bindResourceTabs()
+			if b.GVR().String() == client.PodGVR.String() && !b.app.Config.K9s.IsHeadless() {
+				b.TogglePodBoard()
+			}
+		}
 		if native {
 			b.MarkUID = func(path string) string {
 				return string(selectedResourceForPath(b, b.app.Config.ActiveContextName(), path).UID)
@@ -860,7 +867,9 @@ func (b *Browser) refreshActions() {
 		slog.Warn("Hotkeys load failed", slogs.Error, err)
 		b.app.Logo().Warn("HotKeys load failed!")
 	}
-	b.app.Menu().HydrateMenu(b.Hints())
+	if b.app.Content.GetPrimitive(quickLookPage) == nil {
+		b.app.Menu().HydrateMenu(b.Hints())
+	}
 }
 
 func (b *Browser) namespaceActions(aa *ui.KeyActions) {

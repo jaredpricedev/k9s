@@ -167,6 +167,10 @@ func (s *StatusIndicator) identityText(width int) string {
 	if !s.app.Config.K9s.IsLogoless() && !s.app.Config.K9s.IsHeadless() && remaining >= 20 && remaining >= destinationWidth+7 {
 		brand = fmt.Sprintf("[%s:%s:b] k9+ [-:-:-]  ", ReadableTag(p.Canvas, p.Focus), p.Focus)
 		remaining -= 7
+		if !s.app.Config.K9s.UI.NoIcons && remaining >= destinationWidth+12 {
+			brand = fmt.Sprintf("[%s::b]▟[%s::b]▟[%s::b]▟[%s:%s:b] k9+ [-:-:-]  ", p.Category, p.Progress, p.Focus, ReadableTag(p.Canvas, p.Focus), p.Focus)
+			remaining -= 3
+		}
 	}
 	reveal := ""
 	if remaining >= len("  F2:destination")+max(12, destinationWidth) {
@@ -179,6 +183,9 @@ func (s *StatusIndicator) identityText(width int) string {
 	remaining = max(2, remaining)
 	nsWidth := min(runewidth.StringWidth(namespace), max(remaining/3, remaining-runewidth.StringWidth(context)))
 	nsWidth = min(remaining-1, max(1, nsWidth))
+	if remaining >= destinationWidth+6 && !s.app.Config.K9s.UI.NoIcons {
+		prefix = strings.Replace(prefix, badge(connection, state), badge("● "+connection, state), 1) + badge(" │ ", p.Muted) + " "
+	}
 	left := brand + prefix + badge("ctx:"+compactDestination(context, remaining-nsWidth), p.Text) + " " + badge("ns:"+compactDestination(namespace, nsWidth), p.Category)
 	right := badge(metrics, p.Muted) + reveal
 	gap := max(0, width-tview.TaggedStringWidth(left+right))

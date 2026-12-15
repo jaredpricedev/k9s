@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/derailed/k9s/internal/config"
+	"github.com/derailed/k9s/internal/ui"
 	vault "github.com/derailed/k9s/internal/vaultunseal"
 	"github.com/derailed/tcell/v2"
 	"github.com/derailed/tview"
@@ -72,9 +73,22 @@ func (v *vaultView) Draw(sc tcell.Screen) {
 
 func (v *vaultView) drawVaultHeader(c *vaultCanvas) {
 	p, w := c.colors, c.w
-	stage := []string{"01  CHECKING", "01  REVIEW", "02  SHARES", "03  RUNNING", "03  RESULTS"}[v.stage]
-	c.line(0, 0, w-19, p.Focus, p.Panel, true, " VAULT   /   Unseal runbook")
-	c.line(0, w-19, 19, p.Text, p.Selected, true, "  "+stage)
+	stage := []string{"01  CHECKING", "01  REVIEW", "02  SHARES", "03  RUNNING", "04  RESULTS"}[v.stage]
+	c.line(0, 0, 10, p.Canvas, p.Category, true, "  VAULT")
+	c.line(0, 10, w-10, p.Text, p.Panel, true, "  Unseal runbook")
+	if w < 86 {
+		c.line(0, w-19, 19, p.Canvas, p.Focus, true, "  "+stage)
+	} else {
+		active := max(0, int(v.stage)-1)
+		for i, name := range []string{"01  REVIEW", "02  SHARES", "03  RUNNING", "04  RESULTS"} {
+			fg, bg := p.Muted, p.Panel
+			if active == i {
+				fg, bg = p.Canvas, p.Focus
+				name = stage
+			}
+			c.line(0, w-60+i*15, 14, fg, bg, active == i, "  "+name)
+		}
+	}
 	identity := v.selection.Namespace + "/" + v.selection.Name
 	if v.plan != nil {
 		identity = v.plan.Namespace + "/" + v.plan.Name
@@ -101,7 +115,7 @@ func (v *vaultView) drawVaultHeader(c *vaultCanvas) {
 	if v.plan.Threshold > 0 {
 		count += fmt.Sprintf("   %d of %d shares", v.plan.Threshold, v.plan.Total)
 	}
-	c.line(3, 0, w, p.Category, p.Panel, true, count)
+	c.line(3, 0, w, p.Text, p.Selected, true, count)
 	if w < 112 {
 		c.line(4, 0, w, p.Muted, p.Canvas, false, " Server   "+v.plan.Image)
 	}
@@ -110,6 +124,11 @@ func (v *vaultView) drawVaultHeader(c *vaultCanvas) {
 func (v *vaultView) drawVaultPods(c *vaultCanvas, area, rows int) {
 	p := c.colors
 	total := len(v.plan.Nodes)
+	if area >= 70 && rows >= 9 && total <= rows/3 {
+		v.visible, v.offset = total, 0
+		v.drawPodCards(c, area)
+		return
+	}
 	v.visible = max(1, rows)
 	v.offset = min(v.offset, max(0, total-v.visible))
 	col := min(area-38, max(14, runewidth.StringWidth(v.plan.Name)+6))
@@ -152,15 +171,37 @@ func (v *vaultView) drawVaultGuide(c *vaultCanvas, col int) {
 		v.drawVaultFields(c, 5, col+1, w-2, min(c.h-10, v.plan.Threshold))
 		return
 	}
-	c.line(5, col, w, p.Category, p.Panel, true, "  TARGET")
-	c.line(6, col, w, p.Text, p.Panel, false, "  "+v.plan.Image)
-	c.line(8, col, w, p.Category, p.Panel, true, "  UNSEAL POLICY")
-	c.line(9, col, w, p.Text, p.Panel, false, "  One Pod at a time")
-	c.line(10, col, w, p.Text, p.Panel, false, "  Verify before continuing")
-	c.line(11, col, w, p.Text, p.Panel, false, "  Stop on the first error")
-	if c.h >= 20 {
-		c.line(13, col, w, p.Muted, p.Panel, false, "  No shell or saved keys")
-		c.line(14, col, w, p.Muted, p.Panel, false, "  No resets or automatic retries")
+	row := 5
+	if c.h >= 24 && !v.app.Config.K9s.UI.NoIcons {
+		open := 0
+		for i := range v.plan.Nodes {
+			state := v.plan.Nodes[i].State
+			if state == vault.StateOpen || state == vault.StateSkip {
+				open++
+			}
+		}
+		ui.Gauge(c.sc, c.x+col+1, c.y+5, open, len(v.plan.Nodes), p.Healthy, p.Selected, p.Panel, p.Text)
+		c.line(6, col+17, w-17, p.Muted, p.Panel, true, "UNSEALED")
+		c.line(7, col+17, w-17, p.Healthy, p.Panel, true, fmt.Sprintf("%d of %d Pods", open, len(v.plan.Nodes)))
+		c.line(9, col+17, w-17, p.Muted, p.Panel, true, "THRESHOLD")
+		text := "Unavailable"
+		if v.plan.Threshold > 0 {
+			text = fmt.Sprintf("%d of %d shares", v.plan.Threshold, v.plan.Total)
+		}
+		c.line(10, col+17, w-17, p.Text, p.Panel, true, text)
+		row = 13
+	}
+	c.line(row, col, w, p.Category, p.Panel, true, "  TARGET")
+	c.line(row+1, col, w, p.Text, p.Panel, false, "  "+v.plan.Image)
+	if row+6 < c.h-3 {
+		c.line(row+3, col, w, p.Category, p.Panel, true, "  UNSEAL POLICY")
+		c.line(row+4, col, w, p.Text, p.Panel, false, "  One Pod at a time")
+		c.line(row+5, col, w, p.Text, p.Panel, false, "  Verify before continuing")
+		c.line(row+6, col, w, p.Text, p.Panel, false, "  Stop on the first error")
+	}
+	if row+9 < c.h-3 {
+		c.line(row+8, col, w, p.Muted, p.Panel, false, "  No shell or saved keys")
+		c.line(row+9, col, w, p.Muted, p.Panel, false, "  No resets or automatic retries")
 	}
 }
 
@@ -212,7 +253,14 @@ func (v *vaultView) drawVaultFooter(c *vaultCanvas) {
 	}
 	c.line(h-3, 0, w, p.Muted, p.Canvas, false, " "+hint)
 	c.line(h-2, 0, w, p.Warning, p.Canvas, false, " "+note)
-	c.line(h-1, 0, w, p.Focus, p.Panel, true, " "+keys)
+	c.line(h-1, 0, w, p.Text, p.Panel, true, " "+keys)
+	if first, _, ok := strings.Cut(keys, "   "); ok {
+		fg := p.Focus
+		if v.stage == vaultEntry {
+			fg = p.Warning
+		}
+		c.line(h-1, 0, len(first)+2, p.Canvas, fg, true, " "+first)
+	}
 }
 
 func (v *vaultView) drawVaultDetails(c *vaultCanvas) {
@@ -238,4 +286,67 @@ func (v *vaultView) drawVaultDetails(c *vaultCanvas) {
 		c.line(1+i-v.line, 2, c.w-4, p.Text, p.Canvas, false, visible[i])
 	}
 	c.line(c.h-1, 0, c.w, p.Focus, p.Panel, true, " Up/Down scroll   F2 or Esc return")
+}
+
+// Give small replica sets one lane per Pod. Long lists and short terminals
+// keep the compact, paged table above, including while entering shares.
+func (v *vaultView) drawPodCards(c *vaultCanvas, area int) {
+	p := c.colors
+	col := min(area-44, max(19, runewidth.StringWidth(v.plan.Name)+7))
+	c.line(5, 0, col, p.Muted, p.Canvas, true, "   POD")
+	c.line(5, col, 14, p.Muted, p.Canvas, true, "STATUS")
+	c.line(5, col+14, area-col-14, p.Muted, p.Canvas, true, "SHARES       DETAIL")
+	for i := range v.plan.Nodes {
+		n := &v.plan.Nodes[i]
+		row := 6 + 3*i
+		color, bg := p.Warning, p.Panel
+		switch n.State {
+		case vault.StateOpen, vault.StateSkip:
+			color = p.Healthy
+		case vault.StateHalt, vault.StateBlocked:
+			color = p.Failure
+		case vault.StateBusy:
+			color, bg = p.Focus, p.Selected
+		}
+		c.line(row, 0, area, p.Text, bg, false, "")
+		c.line(row+1, 0, area, p.Text, bg, false, "")
+		rail := "┃"
+		if v.app.Config.K9s.UI.NoIcons {
+			rail = "|"
+		}
+		for j := range 2 {
+			c.line(row+j, 0, 1, color, bg, true, rail)
+		}
+		c.line(row, 3, col-3, p.Text, bg, true, runewidth.TruncatePrefix(n.Name, col-4, "…"))
+		c.line(row, col, 14, color, bg, true, n.State)
+		progress := "-"
+		if n.State == vault.StateSealed || n.State == vault.StateBusy || n.Progress > 0 {
+			progress = fmt.Sprintf("%d/%d", n.Progress, v.plan.Threshold)
+		}
+		c.line(row, col+14, 12, color, bg, true, progress)
+		note := runewidth.Wrap(n.Note, area-col-28)
+		for j, part := range strings.Split(note, "\n") {
+			if j >= 2 {
+				break
+			}
+			c.line(row+j, col+27, area-col-28, p.Text, bg, false, part)
+		}
+		if progress != "-" && v.plan.Threshold > 0 {
+			for k := range min(v.plan.Threshold, 10) {
+				ink := p.Muted
+				marker := "-"
+				if k < n.Progress {
+					ink = color
+					marker = "="
+				}
+				if !v.app.Config.K9s.UI.NoIcons {
+					marker = "─"
+					if k < n.Progress {
+						marker = "━"
+					}
+				}
+				c.line(row+1, col+14+k, 1, ink, bg, false, marker)
+			}
+		}
+	}
 }

@@ -34,20 +34,20 @@ type paletteAction struct {
 }
 type actionPalette struct {
 	*Picker
-	owner                actionOwner
-	app                  *App
-	path, query          string
-	contextName          string
-	target               SelectedResourceTarget
-	resources, workflows bool
-	guideWidth           int
-	destination          uint64
-	tabs                 []string
-	catalog              []ui.ActionDescriptor
-	entries              []paletteAction
-	tab                  int
-	availableOnly        bool
-	originalCapture      func(*tcell.EventKey) *tcell.EventKey
+	owner                        actionOwner
+	app                          *App
+	path, query                  string
+	contextName                  string
+	target                       SelectedResourceTarget
+	resources, workflows, newTab bool
+	guideWidth                   int
+	destination                  uint64
+	tabs                         []string
+	catalog                      []ui.ActionDescriptor
+	entries                      []paletteAction
+	tab                          int
+	availableOnly                bool
+	originalCapture              func(*tcell.EventKey) *tcell.EventKey
 }
 
 func (p *actionPalette) Init(ctx context.Context) error {
@@ -210,6 +210,10 @@ func (p *actionPalette) Draw(screen tcell.Screen) {
 	s := p.app.Styles.Semantic()
 	bg := s.Panel.Color()
 	p.SetBackgroundColor(bg)
+	left, top, wide, tall := p.app.Content.GetRect()
+	if wide > 0 && tall > 0 {
+		ui.Dim(screen, left, top, wide, tall, &s)
+	}
 	p.SetBorderColor(s.Focus.Color())
 	p.SetBorderFocusColor(s.Focus.Color())
 	p.SetMainTextColor(config.ReadableForeground(s.Text.Color(), bg))
@@ -237,6 +241,9 @@ func (p *actionPalette) Draw(screen tcell.Screen) {
 	}
 	if p.resources {
 		title, identity = "Resources", p.contextName
+		if p.newTab {
+			title = "New tab"
+		}
 	} else if p.workflows {
 		title, identity = "Workflows", p.contextName
 	}
@@ -306,7 +313,10 @@ func (p *actionPalette) formatRows(width, visible int) {
 
 func (p *actionPalette) drawControls(screen tcell.Screen, x, y, width, h int, expanded bool) {
 	s := p.app.Styles.Semantic()
-	bg := s.Panel.Color()
+	bg := s.Selected.Color()
+	for col := range max(0, width) {
+		screen.SetContent(x+2+col, y+1, ' ', nil, tcell.StyleDefault.Background(bg))
+	}
 	current := p.GetCurrentItem()
 	write := func(row int, text string, color config.Color) {
 		tview.Print(screen, text, x+2, y+row, width, tview.AlignLeft, config.ReadableForeground(color.Color(), bg))
@@ -331,7 +341,7 @@ func (p *actionPalette) drawControls(screen tcell.Screen, x, y, width, h int, ex
 		var tabs string
 		for i, tab := range p.tabs {
 			if i == p.tab {
-				tabs += "[" + ui.ReadableTag(s.Focus, s.Panel) + "::bu]" + tab + "[-::-]  "
+				tabs += "[" + ui.ReadableTag(s.Canvas, s.Focus) + ":" + s.Focus.String() + ":b]" + tab + "[-:-:-]  "
 			} else {
 				tabs += tab + "  "
 			}
@@ -358,6 +368,9 @@ func (p *actionPalette) drawControls(screen tcell.Screen, x, y, width, h int, ex
 	guide := "Enter Run   Esc Close   Tab Category   Ctrl-P Pin   Ctrl-A Available"
 	if p.resources {
 		guide = "Enter Open   Esc Close   Tab Category   Ctrl-P Pin   Ctrl-U Clear"
+		if !p.newTab && p.app.tabBrowser() != nil {
+			guide = "Enter Open   Ctrl-T New tab   Esc Close   Tab Category   Ctrl-P Pin"
+		}
 	}
 	if width < len(guide) {
 		guide = "Enter Run  Esc Close  Tab Group  ^P Pin  ^A Available"
@@ -385,6 +398,12 @@ func (p *actionPalette) keyboard(e *tcell.EventKey) *tcell.EventKey {
 		}
 		p.tab = (p.tab + len(p.tabs) + delta) % len(p.tabs)
 		p.refresh()
+		return nil
+	case tcell.KeyCtrlT:
+		if p.resources && p.app.tabBrowser() != nil {
+			p.newTab = true
+			p.invoke(p.GetCurrentItem())
+		}
 		return nil
 	case tcell.KeyCtrlU:
 		p.query = ""
@@ -423,7 +442,8 @@ func (p *actionPalette) invoke(i int) {
 	if i < 0 || i >= len(p.entries) {
 		return
 	}
-	if p.app.Content.Top() != p.owner || p.app.Config.ActiveContextName() != p.contextName || p.workflows && p.destination != p.app.Config.DestinationRevision() {
+	if p.app.Content.Top() != p.owner || p.app.Config.ActiveContextName() != p.contextName ||
+		(p.workflows || p.newTab) && p.destination != p.app.Config.DestinationRevision() {
 		p.close()
 		p.app.Flash().Warn("View or context changed; reopen actions")
 		return
@@ -462,6 +482,10 @@ func (p *actionPalette) invoke(i int) {
 		}
 	}
 	p.close()
+	if p.newTab {
+		p.app.openResourceTab(strings.TrimPrefix(action.Shortcut, ":"))
+		return
+	}
 	event := actionEvent(action.Key)
 	action.Handler(event)
 }

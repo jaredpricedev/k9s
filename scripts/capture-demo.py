@@ -262,6 +262,9 @@ def rasterize(screen, target):
             px, py = 18 + x * 10, 18 + y * 21
             draw.rectangle((px, py, px + 9, py + 20), fill=bg)
             # U+2588 fills its terminal cell; font bearings can introduce fake seams.
+            if cell.data == "▀":
+                draw.rectangle((px, py, px + 9, py + 9), fill=fg)
+                continue
             if cell.data == "█":
                 draw.rectangle((px, py, px + 9, py + 20), fill=fg)
             else:

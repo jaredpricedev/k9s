@@ -13,6 +13,8 @@ func init() {
 func initKeys() {
 	tcell.KeyNames[KeyHelp] = "?"
 	tcell.KeyNames[KeyDash] = "-"
+	tcell.KeyNames[KeyPlus] = "+"
+	tcell.KeyNames[KeyDot] = "."
 	tcell.KeyNames[KeyColon] = ":"
 	tcell.KeyNames[KeyLeftBracket] = "["
 	tcell.KeyNames[KeyRightBracket] = "]"
@@ -86,6 +88,8 @@ const (
 	KeyColon        = 58
 	KeySpace        = 32
 	KeyDash         = 45
+	KeyPlus         = 43
+	KeyDot          = 46
 	KeyLeftBracket  = 91
 	KeyRightBracket = 93
 )

@@ -19,10 +19,10 @@ func TestLogIndicatorRefresh(t *testing.T) {
 		e  string
 	}{
 		"all-containers": {
-			view.NewLogIndicator(config.NewConfig(nil), defaults, true), "[::b]AllContainers:[#a5b0aa::-]Off[-::]     [::b]Autoscroll:[#79c7d4::b]On[-::]      [::b]ColumnLock:[#a5b0aa::-]Off[-::]     [::b]FullScreen:[#a5b0aa::-]Off[-::]     [::b]Timestamps:[#a5b0aa::-]Off[-::]     [::b]Wrap:[#a5b0aa::-]Off[-::]\n",
+			view.NewLogIndicator(config.NewConfig(nil), defaults, true), "[::b]AllContainers:[#a4afcf::-]Off[-::]     [::b]Autoscroll:[#65e3ff::b]On[-::]      [::b]ColumnLock:[#a4afcf::-]Off[-::]     [::b]FullScreen:[#a4afcf::-]Off[-::]     [::b]Timestamps:[#a4afcf::-]Off[-::]     [::b]Wrap:[#a4afcf::-]Off[-::]\n",
 		},
 		"plain": {
-			view.NewLogIndicator(config.NewConfig(nil), defaults, false), "[::b]Autoscroll:[#79c7d4::b]On[-::]      [::b]ColumnLock:[#a5b0aa::-]Off[-::]     [::b]FullScreen:[#a5b0aa::-]Off[-::]     [::b]Timestamps:[#a5b0aa::-]Off[-::]     [::b]Wrap:[#a5b0aa::-]Off[-::]\n",
+			view.NewLogIndicator(config.NewConfig(nil), defaults, false), "[::b]Autoscroll:[#65e3ff::b]On[-::]      [::b]ColumnLock:[#a4afcf::-]Off[-::]     [::b]FullScreen:[#a4afcf::-]Off[-::]     [::b]Timestamps:[#a4afcf::-]Off[-::]     [::b]Wrap:[#a4afcf::-]Off[-::]\n",
 		},
 	}
 

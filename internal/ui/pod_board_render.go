@@ -5,7 +5,6 @@ package ui
 
 import (
 	"fmt"
-	"sort"
 	"strings"
 
 	"github.com/derailed/k9s/internal/config"
@@ -14,16 +13,23 @@ import (
 )
 
 // Shrink the map before sacrificing the rows the operator is working on.
-func (b *podBoard) size(width, height int) int {
+func (b *podBoard) size(width, height int, graphics bool) int {
 	b.height = 0
+	b.overview = graphics && b.stats.total > 0 && width >= 74 && height >= 20 && b.health && b.placement && len(b.nodes) > 0
+	if b.overview {
+		b.height = 8
+		return b.height
+	}
 	if width >= 64 && height >= 14 && b.stats.total > 0 {
 		b.height = 4
 		if height >= 19 && b.placement && b.health {
-			b.height = 6 + min(7, len(b.nodes), height-16)
+			b.height = 6 + min(7, len(b.nodes), height-17)
 		}
 	}
 	return b.height
 }
+
+const laneIndent = "  "
 
 type boardTile struct {
 	title, detail string
@@ -62,6 +68,10 @@ func (t *Table) drawPodBoard(sc tcell.Screen, x, y, width, selected int) {
 		{restart, affected, s.restarted, p.Warning},
 		{s.cpu.value("m") + " CPU", coverage(s.cpu.n), s.cpu.n, p.Progress},
 		{s.memory.value("Mi") + " memory", coverage(s.memory.n), s.memory.n, p.Category},
+	}
+	if b.overview {
+		t.drawPodOverview(sc, x, y, width, selected, tiles)
+		return
 	}
 	for i, tile := range tiles {
 		start, end := i*width/len(tiles), (i+1)*width/len(tiles)
@@ -115,14 +125,16 @@ func (t *Table) drawPlacement(sc tcell.Screen, x, y, w, selected int) {
 		if name == "" {
 			name = "Unassigned"
 		}
-		prefix := "  "
+		prefix := laneIndent
+		bg := p.Canvas
 		if start+i == active {
+			bg = p.Panel
 			washLine(sc, x, row, w, p.Panel.Color())
 			prefix = "> "
 			fg = p.Focus.Color()
 		}
 		tview.Print(sc, prefix+tview.Escape(fitResourceName(name, nameWidth-3)), x, row, nameWidth, tview.AlignLeft, fg)
-		t.drawLanePods(sc, x+nameWidth, row, w-nameWidth-32, selected, lane)
+		t.drawPodCells(sc, x+nameWidth, row, w-nameWidth-32, selected, lane, bg)
 		b.hits = append(b.hits, podHit{x, x + nameWidth - 1, row, lane.target()})
 		tview.Print(sc, fmt.Sprintf("%d/%d", lane.ready, lane.total), end-32, row, 7, tview.AlignRight, fg)
 		flagColor := p.Muted.Color()
@@ -132,40 +144,6 @@ func (t *Table) drawPlacement(sc tcell.Screen, x, y, w, selected int) {
 		tview.Print(sc, fmt.Sprint(lane.flagged), end-24, row, 7, tview.AlignRight, flagColor)
 		tview.Print(sc, lane.cpu.value("m"), end-16, row, 7, tview.AlignRight, p.Progress.Color())
 		tview.Print(sc, lane.memory.value("Mi"), end-8, row, 8, tview.AlignRight, p.Category.Color())
-	}
-}
-
-// In dense lanes one cell can represent several rows. Any flag wins the
-// cell, so an isolated failure cannot disappear between healthy neighbors.
-func (t *Table) drawLanePods(sc tcell.Screen, x, y, w, selected int, lane *podLane) {
-	p, b, rows := t.styles.Semantic(), t.explorer.board, lane.rows
-	pos := sort.SearchInts(rows, selected)
-	step := 1
-	if len(rows) <= w/2 {
-		step = 2
-	}
-	cells := min(len(rows), w/step)
-	for i := range cells {
-		first, last := i*len(rows)/cells, (i+1)*len(rows)/cells
-		ch, col := '■', p.Healthy
-		if t.noIcon {
-			ch = '.'
-		}
-		target := rows[first]
-		j := sort.SearchInts(lane.faults, target)
-		if j < len(lane.faults) && lane.faults[j] <= rows[last-1] {
-			ch, col, target = '!', p.Failure, lane.faults[j]
-		}
-		b.hits = append(b.hits, podHit{x + i*step, x + i*step, y, target})
-		bg := p.Canvas
-		if pos < len(rows) && rows[pos] == selected {
-			bg = p.Panel
-		}
-		style := tcell.StyleDefault.Foreground(col.Color()).Background(bg.Color()).Bold(true)
-		if pos >= first && pos < last && rows[pos] == selected {
-			style = style.Reverse(true)
-		}
-		sc.SetContent(x+i*step, y, ch, nil, style)
 	}
 }
 

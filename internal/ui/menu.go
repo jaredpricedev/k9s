@@ -79,6 +79,13 @@ func (m *Menu) StackTop(t model.Component) {
 	m.HydrateMenu(t.Hints())
 }
 
+// ShowModalHints hides shortcuts from the underlying resource until StackTop
+// restores the original menu on dismissal.
+func (m *Menu) ShowModalHints(hh model.MenuHints) {
+	m.exclusive = true
+	m.HydrateMenu(hh)
+}
+
 // HydrateMenu populate menu ui from hints.
 func (m *Menu) HydrateMenu(hh model.MenuHints) {
 	m.Clear()

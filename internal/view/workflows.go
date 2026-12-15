@@ -18,6 +18,7 @@ type paletteMode uint8
 const (
 	paletteActions paletteMode = iota
 	paletteResources
+	paletteNewTab
 	paletteWorkflows
 	workflowsCommand = "workflows"
 )

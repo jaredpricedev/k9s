@@ -259,7 +259,7 @@ func (v *vaultView) execute(ctx context.Context, gen uint64, plan *vault.Plan, k
 		}
 		v.cancel()
 		v.stage, v.plan = vaultDone, plan
-		v.note = "Finished. Shares cleared. Review the results below."
+		v.note = "Finished. Shares cleared. Check the result for each Pod."
 		if err != nil {
 			v.note = "Stopped · " + err.Error() + ". Recheck before retrying."
 		}

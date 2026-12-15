@@ -64,6 +64,7 @@ type App struct {
 	headerOverride     *bool
 	headerFlex         *tview.Flex
 	actionPins         map[actionPin]bool
+	resourceTabs       resourceTabSet
 }
 
 // NewApp returns a K9s app instance.
@@ -157,6 +158,7 @@ func (*App) stopImgScanner() {
 }
 
 func (a *App) clearHistory() {
+	a.resourceTabs = resourceTabSet{}
 	a.cmdHistory.Clear()
 	a.filterHistory.Clear()
 }
@@ -213,6 +215,11 @@ func (a *App) keyboard(evt *tcell.EventKey) *tcell.EventKey {
 	if a.lifecycle.requested.Load() {
 		a.Application.Stop()
 		return nil
+	}
+	// tview treats Ctrl-C as Stop before delivering it to a focused box.
+	_, front := a.Content.GetFrontPage()
+	if q, ok := front.(*quickLook); ok {
+		return q.key(evt)
 	}
 	if k, ok := a.HasAction(ui.AsKey(evt)); ok && !a.Content.IsTopDialog() {
 		return k.Action(evt)
@@ -526,6 +533,7 @@ func (a *App) switchContext(ci *cmd.Interpreter, force bool) error {
 	if (!ok || a.Config.ActiveContextName() == contextName) && !force {
 		return nil
 	}
+	a.resourceTabs = resourceTabSet{}
 	a.Halt()
 	defer a.Resume()
 	{

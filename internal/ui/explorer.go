@@ -13,6 +13,7 @@ import (
 	"github.com/derailed/k9s/internal/config"
 	"github.com/derailed/k9s/internal/logstream"
 	"github.com/derailed/k9s/internal/model1"
+	"github.com/derailed/k9s/internal/render"
 	"github.com/derailed/tcell/v2"
 	"github.com/derailed/tview"
 	"github.com/mattn/go-runewidth"
@@ -23,6 +24,9 @@ const explorerStatus = "STATUS"
 // The explorer is opt-in for resource browsers. Help, custom pickers and
 // embedded tables keep their own presentation and selection semantics.
 type explorer struct {
+	tabs                     func() ([]string, int)
+	activate                 func(int)
+	tabsHit                  []podHit
 	board                    *podBoard
 	enabled, automatic, open bool
 	hasChecks, loadFailed    bool
@@ -48,6 +52,12 @@ func (t *Table) MouseHandler() func(tview.MouseAction, *tcell.EventMouse, func(t
 		left, top, w, h := t.GetInnerRect()
 		if x >= left && x < left+w && y > top && y < top+h {
 			return fallback(action, event, focus)
+		}
+		for _, hit := range t.explorer.tabsHit {
+			if y == hit.y && x >= hit.left && x <= hit.right && t.explorer.activate != nil {
+				t.explorer.activate(hit.row)
+				return true, nil
+			}
 		}
 		if b := t.explorer.board; b != nil && b.height > 4 {
 			for _, hit := range b.hits {
@@ -92,7 +102,7 @@ func (t *Table) prepareExplorer() {
 	}
 	extra := 0
 	if e.board != nil {
-		extra = e.board.size(w-e.side-3, h-e.below)
+		extra = e.board.size(w-e.side-3, h-e.below, !t.noIcon)
 	}
 	t.SetBorderPadding(min(2, h/5)+extra, min(1, h/5)+e.below, 2, 2+e.side)
 	// Reset tview's cached inner rect before column fitting and hit testing.
@@ -169,7 +179,13 @@ func (t *Table) drawExplorer(sc tcell.Screen) {
 	if selected > offset && selected <= count && selected-offset < rows {
 		washLine(sc, x, top+selected-offset, main, p.Selected.Color())
 	}
-	t.drawExplorerTitle(sc, x, y, main, count, selected)
+	titleY := y
+	if h >= 10 && t.drawTabs(sc, x, y, main) {
+		titleY++
+	} else {
+		e.tabsHit = nil
+	}
+	t.drawExplorerTitle(sc, x, titleY, main, count, selected)
 	t.drawPodBoard(sc, x+1, y+2, main-2, selected)
 	if count == 0 && rows >= 4 {
 		message, tip := "No resources in this view", ": command    F2 destination"
@@ -193,7 +209,7 @@ func (t *Table) drawExplorer(sc tcell.Screen) {
 	}
 	tview.Print(sc, position, left, footer, main-4, tview.AlignRight, p.Muted.Color())
 	room := main - 6 - len(position)
-	tview.Print(sc, t.explorerHint(room), left, footer, room, tview.AlignLeft, p.Focus.Color())
+	tview.Print(sc, keyGuide(t.explorerHint(room), &p), left, footer, room, tview.AlignLeft, p.Focus.Color())
 	if e.side > 0 {
 		t.drawInspector(sc, x+main, y, e.side, h)
 	} else if e.below > 0 {
@@ -240,7 +256,7 @@ func (t *Table) isPodTable() bool {
 func (t *Table) drawExplorerTitle(sc tcell.Screen, x, y, main, count, selected int) {
 	e, p := &t.explorer, t.styles.Semantic()
 	title := t.GetTitle()
-	if e.board != nil {
+	if e.board != nil && t.CommittedFilter() == "" && t.FilterError() == nil && !t.toast {
 		title = fmt.Sprintf("[%s::b]POD BOARD[-::-]  ", p.Focus) + title
 	}
 	titleWidth := main - 2
@@ -273,7 +289,7 @@ func (t *Table) drawExplorerTitle(sc tcell.Screen, x, y, main, count, selected i
 		}
 		tview.Print(sc, "[::b]"+summary, x+used, y, main-used-2, tview.AlignRight, color.Color())
 		room := main - used - len(summary) - 5
-		if e.hasChecks && !e.loadFailed && !t.toast && count > 1 && room >= 8 {
+		if e.board == nil && e.hasChecks && !e.loadFailed && !t.toast && count > 1 && room >= 8 {
 			width := min(26, room, count)
 			t.drawFaultMap(sc, x+main-len(summary)-4-width, y, width, count, selected)
 		}
@@ -290,12 +306,12 @@ func (t *Table) drawFaultMap(sc tcell.Screen, x, y, width, count, selected int) 
 		first, last := col*count/width+1, (col+1)*count/width
 		idx := sort.SearchInts(rows, first)
 		flagged := idx < len(rows) && rows[idx] <= last
-		char, color := '─', p.Muted
+		char, color := '▪', p.Muted
 		if t.noIcon {
 			char = '-'
 		}
 		if flagged {
-			char, color = '┃', p.Warning
+			char, color = '▮', p.Warning
 			if t.noIcon {
 				char = '!'
 			}
@@ -348,11 +364,11 @@ func (t *Table) drawInspector(sc tcell.Screen, x, y, w, h int) {
 		}
 		tview.Print(sc, text, x+dx, y+at, width, tview.AlignLeft, config.ReadableForeground(color.Color(), bg))
 	}
-	heading := func(label string) {
-		write(line, 0, w, p.Focus, true, label)
+	paintLabel(sc, x-2, y, w+4, "INSPECTOR", p.Category, p.Selected)
+	line++
+	if h >= 18 {
 		line++
 	}
-	heading("INSPECTOR")
 	id, ok := t.GetRowID(t.GetSelectedRowIndex())
 	if !ok || id == "" || t.renderedFilter == nil {
 		write(line+1, 0, w, p.Muted, false, "Select a row to see details")
@@ -374,35 +390,31 @@ func (t *Table) drawInspector(sc tcell.Screen, x, y, w, h int) {
 		write(line, 0, w, p.Text, true, part)
 		line++
 	}
-	if h >= 14 {
-		line++
+	line = t.drawInspectorActions(sc, write, value, x, y, w, h, line)
+	facts := value
+	if value("VALID") != "" {
+		facts = func(field string) string {
+			if field == explorerStatus {
+				return ""
+			}
+			return value(field)
+		}
 	}
-	line = t.drawInspectorValues(write, value, line, w, h)
+	line = t.drawInspectorValues(write, facts, line, w, h)
 	if h < 14 {
 		return
 	}
-	line++
-	if check := value("VALID"); check != "" && line+2 < h {
-		write(line, 0, w, p.Warning, true, "FLAGGED")
+	if b := t.explorer.board; b != nil && b.height > 0 && h-line >= 6 && w >= 34 && !t.noIcon {
 		line++
-		for _, part := range tview.WordWrap(tview.Escape(check), w) {
-			if line >= h-1 {
-				return
+		write(line, 0, w, p.Category, true, "POD PEAKS  /  TABLE ORDER")
+		line++
+		for i, label := range []string{"Restarts", "CPU", "Memory"} {
+			series := &b.profiles[i]
+			if series.n == 0 {
+				continue
 			}
-			tview.Print(sc, part, x, y+line, w, tview.AlignLeft, config.ReadableForeground(p.Text.Color(), bg))
-			line++
-		}
-		line++
-	}
-	if line+2 >= h {
-		return
-	}
-	heading("INVESTIGATE")
-	write(line, 0, w, p.Text, false, t.investigationTip(value(explorerStatus), value("VALID") != ""))
-	line++
-	for _, key := range []tcell.Key{KeyD, KeyL, KeyY} {
-		if action, ok := t.actions.Get(key); ok && action.Opts.Visible && !action.Opts.Dangerous {
-			write(line, 0, w, p.Text, false, fmt.Sprintf("%-4s%s", tcell.KeyNames[key], action.Description))
+			write(line, 0, 9, p.Muted, false, label)
+			series.draw(sc, x+10, y+line, b.stats.total, t.GetSelectedRowIndex(), []config.Color{p.Warning, p.Progress, p.Category}[i], &p)
 			line++
 		}
 	}
@@ -435,7 +447,7 @@ func (t *Table) investigationTip(status string, flagged bool) string {
 		return ":storage   Volume diagnosis"
 	case client.PodGVR.String():
 		switch status {
-		case "Running":
+		case render.PhaseRunning:
 			if flagged {
 				return "Check readiness probes and gates"
 			}
@@ -513,7 +525,7 @@ func (t *Table) drawInspectorValues(write inspectorWriter, value func(string) st
 				color = config.Color(fmt.Sprintf("#%06x", c.Hex()))
 			}
 		}
-		if field == explorerStatus && fault && v == "Running" {
+		if field == explorerStatus && fault && v == render.PhaseRunning {
 			color = p.Warning
 		}
 		if t.isPodTable() {
@@ -555,4 +567,46 @@ func podInspectorValue(field, v string) string {
 		}
 	}
 	return v
+}
+
+func (t *Table) drawInspectorActions(sc tcell.Screen, write inspectorWriter, value func(string) string, x, y, w, h, line int) int {
+	p := t.styles.Semantic()
+	bg := p.Panel.Color()
+	check := value("VALID")
+	status := value(explorerStatus)
+	if h >= 14 {
+		line++
+	}
+	if check != "" && line+2 < h {
+		paintLabel(sc, x, y+line, 10, "FLAGGED", p.Canvas, p.Warning)
+		write(line, 12, w-12, p.Failure, true, status)
+		line++
+		for i, part := range tview.WordWrap(tview.Escape(check), w) {
+			if i >= 2 || line >= h-2 {
+				break
+			}
+			tview.Print(sc, part, x, y+line, w, tview.AlignLeft, config.ReadableForeground(p.Text.Color(), bg))
+			line++
+		}
+		if h >= 14 {
+			line++
+		}
+	}
+	if h >= 14 && line+3 < h {
+		write(line, 0, w, p.Category, true, "INVESTIGATE")
+		line++
+	}
+	write(line, 0, w, p.Focus, true, t.investigationTip(status, check != ""))
+	line++
+	if h >= 14 {
+		var shortcuts []string
+		for _, key := range []tcell.Key{KeyD, KeyL, KeyY} {
+			if action, ok := t.actions.Get(key); ok && action.Opts.Visible && !action.Opts.Dangerous {
+				shortcuts = append(shortcuts, tcell.KeyNames[key]+" "+action.Description)
+			}
+		}
+		write(line, 0, w, p.Text, false, strings.Join(shortcuts, "   "))
+		line += 2
+	}
+	return line
 }

@@ -21,9 +21,11 @@ type podBoard struct {
 	nodes             []*podLane
 	current           map[string]podState
 	stats             podTotals
+	profiles          [3]podProfile
 	changes           []podChange
 	scope             boardScope
 	height            int
+	overview          bool
 	health, placement bool
 	hits              []podHit
 }
@@ -39,9 +41,9 @@ type podChange struct {
 	flagged      bool
 }
 type podLane struct {
-	name   string
-	faults []int
-	rows   []int
+	name          string
+	faults, other []int
+	rows          []int
 	podTotals
 }
 type podTotals struct {
@@ -178,8 +180,10 @@ func (t *Table) observePods() {
 	byNode := make(map[string]*podLane)
 	b.nodes = nil
 	b.stats = podTotals{}
+	b.profiles = [3]podProfile{}
 	next := make(map[string]podState, data.RowCount())
 	now := time.Now().Format("15:04:05")
+	total := data.RowCount()
 	fault := 0
 	data.RowsRange(func(i int, event model1.RowEvent) bool {
 		fields, id := event.Row.Fields, event.Row.ID
@@ -202,8 +206,15 @@ func (t *Table) observePods() {
 		}
 		state := podState{boardField(fields, status), boardField(fields, ready), boardField(fields, restarts)}
 		c, m := boardField(fields, cpu), boardField(fields, mem)
+		before := lane.ready
 		lane.add(state, flagged, c, m)
+		if !flagged && before == lane.ready {
+			lane.other = append(lane.other, row)
+		}
 		b.stats.add(state, flagged, c, m)
+		for j, sample := range [3]string{state.restarts, c, m} {
+			b.profiles[j].observe(i, total, sample)
+		}
 		if b.current != nil {
 			before, seen := b.current[id]
 			if change := podTransition(before, state, seen); change != "" {
@@ -217,6 +228,9 @@ func (t *Table) observePods() {
 		if _, ok := next[id]; !ok {
 			b.record(now, id, "Left results", false)
 		}
+	}
+	if b.current == nil && len(next) == 0 {
+		return
 	}
 	b.current = next
 	sort.Slice(b.nodes, func(i, j int) bool {

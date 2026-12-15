@@ -70,7 +70,8 @@ def journey(binary, output, api, width, height):
                 terminal.capture(output, f"{capture}-{width}", list(required))
 
         try:
-            expect("", "4 flagged", "CrashLoopBackOff", "F1 Resources")
+            expect("", "4 flagged", "CrashLoopBackOff", "F1 Resources", "POD BOARD", "+ New tab", ". Quick look")
+            expect(F6, "F6 Pod board")
             expect(F3, "7 / 22")
             if width == 80:
                 assert "INSPECTOR" not in "\n".join(terminal.screen.display)
@@ -82,12 +83,32 @@ def journey(binary, output, api, width, height):
                 expect(F4, "F4 Inspector")
             expect(F6, "POD BOARD", "18/22 ready", "F7 Next node", capture="board")
             if width > 80:
-                expect("", "PLACEMENT", "> worker-03", "RECENT CHANGES")
+                expect("", "PLACEMENT", "> worker-03", "RECENT CHANGES", "■ ready", "! flagged", "· other")
             expect(F7, "4 / 22")
             expect(F3, "7 / 22")
             expect(F6, "F6 Pod board", "7 / 22")
             if width == 80:
                 expect(F4, "INSPECTOR")
+            expect(".", "QUICK LOOK", NAMES[6], "Enter Investigate", capture="preview")
+            expect("j", "QUICK LOOK", "j/k", NAMES[7], "8 / 22")
+            expect(F3, "QUICK LOOK", NAMES[10], "11 / 22")
+            expect(F5, "QUICK LOOK", NAMES[6], "7 / 22", "Last exit 137", "OOMKilled")
+            terminal.drain(2.2)  # A watch refresh must not overwrite the preview menu.
+            assert "j/k" in terminal.screen.display[1] and "Filter Mode" not in terminal.screen.display[1]
+            expect("\x03", "F1 Resources", "7 / 22")
+            if width == 80:
+                expect(F4, "F4 Inspector")
+            expect("/checkout\r", "1 / 2")
+            expect("\x1b[B", "2 / 2", NAMES[7][-5:])
+            expect("+deployment", "New tab", "Deployment")
+            expect("\r", "deployments(apps)", "payments-api", "Tab Next")
+            expect("\x1b[Z", "2 / 2", NAMES[7][-5:], "deployments", capture="tabs")
+            expect("\t", "deployments(apps)", "payments-api")
+            expect("\x18", "2 / 2", NAMES[7][-5:], "F6 Pod board")
+            expect("\x1b", "4 flagged")
+            expect(F1 + "node", "Resources", "Node")
+            expect("\x14", "nodes(", "Tab Next")
+            expect("\x18", "4 flagged")
             expect("\x0flogs", "/ logs", "Logs Previous", "Ctrl-P Pin", capture="actions")
             expect("\x10\x15\t", "1 result", ">* Inspect", "Logs")
             expect("\x1b", "F1 Resources")
@@ -128,6 +149,9 @@ def marked_pod_journey(binary):
 
                 expect("", "4 flagged", NAMES[0])
                 expect(" " + F3, "1 marked", "7 / 22")
+                expect(".", "QUICK LOOK")
+                expect("\x04 +\x18", "QUICK LOOK")
+                expect("\x1b", "1 marked", "7 / 22")
                 expect("\x1a", "1 marked (1 hidden)", "FAULTS ONLY")
                 expect("\x0fkill", "Actions  1 marked (1 hidden)  apps/" + NAMES[0])
                 expect("\x10\x15\t", "1 result", "Kill")

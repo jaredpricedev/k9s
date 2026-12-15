@@ -22,7 +22,7 @@ def rasterize(path, font_directory):
     bold = ImageFont.truetype(str(font_directory / "DejaVuSansMono-Bold.ttf"), 16)
     width, height = fixture["Width"], fixture["Height"]
     image = Image.new("RGB", (width * cell_width + padding * 2,
-                             height * cell_height + padding * 2), "#0b0e11")
+                             height * cell_height + padding * 2), "#0b0e1c")
     draw = ImageDraw.Draw(image)
     for y, row in enumerate(fixture["Cells"]):
         for x, cell in enumerate(row):

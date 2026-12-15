@@ -270,42 +270,42 @@ func newStyle() Style {
 
 func newDialog() Dialog {
 	return Dialog{
-		FgColor:            "#e1e7e3",
-		BgColor:            "#131a1e",
-		ButtonBgColor:      "#1c292f",
-		ButtonFgColor:      "#e1e7e3",
-		ButtonFocusBgColor: "#79c7d4",
-		ButtonFocusFgColor: "#0b0e11",
-		LabelFgColor:       "#e1e7e3",
-		FieldFgColor:       "#e1e7e3",
+		FgColor:            "#e8edff",
+		BgColor:            "#161b32",
+		ButtonBgColor:      "#232946",
+		ButtonFgColor:      "#e8edff",
+		ButtonFocusBgColor: "#65e3ff",
+		ButtonFocusFgColor: "#0b0e1c",
+		LabelFgColor:       "#e8edff",
+		FieldFgColor:       "#e8edff",
 	}
 }
 
 func newPrompt() Prompt {
 	return Prompt{
-		FgColor:      "#e1e7e3",
-		BgColor:      "#0b0e11",
-		SuggestColor: "#a5b0aa",
+		FgColor:      "#e8edff",
+		BgColor:      "#0b0e1c",
+		SuggestColor: "#a4afcf",
 		Border: PromptBorder{
-			DefaultColor: "#79c7d4",
-			CommandColor: "#79c7d4",
+			DefaultColor: "#65e3ff",
+			CommandColor: "#65e3ff",
 		},
 	}
 }
 
 func newCharts() Charts {
 	return Charts{
-		BgColor:            "#0b0e11",
-		DialBgColor:        "#0b0e11",
-		ChartBgColor:       "#0b0e11",
-		DefaultDialColors:  Colors{Color("#8fce88"), Color("#ef8278")},
-		DefaultChartColors: Colors{Color("#8fce88"), Color("#ef8278")},
+		BgColor:            "#0b0e1c",
+		DialBgColor:        "#0b0e1c",
+		ChartBgColor:       "#0b0e1c",
+		DefaultDialColors:  Colors{Color("#55e5b0"), Color("#ff849c")},
+		DefaultChartColors: Colors{Color("#55e5b0"), Color("#ff849c")},
 		ResourceColors: map[string]Colors{
-			CPU: {Color("#91b8ec"), Color("#1c292f")},
-			MEM: {Color("#b6a3df"), Color("#1c292f")},
+			CPU: {Color("#89b6ff"), Color("#232946")},
+			MEM: {Color("#c3a0ff"), Color("#232946")},
 		},
-		FocusFgColor: "#0b0e11",
-		FocusBgColor: "#79c7d4",
+		FocusFgColor: "#0b0e1c",
+		FocusBgColor: "#65e3ff",
 	}
 }
 
@@ -332,143 +332,143 @@ func newFrame() Frame {
 
 func newHelp() Help {
 	return Help{
-		FgColor:      "#e1e7e3",
-		BgColor:      "#0b0e11",
-		SectionColor: "#79c7d4",
-		KeyColor:     "#79c7d4",
-		NumKeyColor:  "#b6a3df",
+		FgColor:      "#e8edff",
+		BgColor:      "#0b0e1c",
+		SectionColor: "#65e3ff",
+		KeyColor:     "#65e3ff",
+		NumKeyColor:  "#c3a0ff",
 	}
 }
 
 func newBody() Body {
 	return Body{
-		FgColor:        "#e1e7e3",
-		BgColor:        "#0b0e11",
-		LogoColor:      "#79c7d4",
-		LogoColorMsg:   "#e1e7e3",
-		LogoColorInfo:  "#91b8ec",
-		LogoColorWarn:  "#e7bd73",
-		LogoColorError: "#ef8278",
+		FgColor:        "#e8edff",
+		BgColor:        "#0b0e1c",
+		LogoColor:      "#65e3ff",
+		LogoColorMsg:   "#e8edff",
+		LogoColorInfo:  "#89b6ff",
+		LogoColorWarn:  "#ffc773",
+		LogoColorError: "#ff849c",
 	}
 }
 
 func newStatus() Status {
 	return Status{
-		NewColor:       "#e1e7e3",
-		ModifyColor:    "#8fce88",
-		AddColor:       "#91b8ec",
-		PendingColor:   "#e7bd73",
-		ErrorColor:     "#ef8278",
-		HighlightColor: "#79c7d4",
-		KillColor:      "#a5b0aa",
-		CompletedColor: "#a5b0aa",
+		NewColor:       "#e8edff",
+		ModifyColor:    "#55e5b0",
+		AddColor:       "#89b6ff",
+		PendingColor:   "#ffc773",
+		ErrorColor:     "#ff849c",
+		HighlightColor: "#65e3ff",
+		KillColor:      "#a4afcf",
+		CompletedColor: "#a4afcf",
 	}
 }
 
 func newPicker() Picker {
 	return Picker{
-		MainColor:     "#e1e7e3",
-		FocusColor:    "#79c7d4",
-		ShortcutColor: "#79c7d4",
+		MainColor:     "#e8edff",
+		FocusColor:    "#65e3ff",
+		ShortcutColor: "#65e3ff",
 	}
 }
 
 func newLog() Log {
 	return Log{
-		FgColor:   "#e1e7e3",
-		BgColor:   "#0b0e11",
+		FgColor:   "#e8edff",
+		BgColor:   "#0b0e1c",
 		Indicator: newLogIndicator(),
 	}
 }
 
 func newLogIndicator() LogIndicator {
 	return LogIndicator{
-		FgColor:        "#a5b0aa",
-		BgColor:        "#0b0e11",
-		ToggleOnColor:  "#79c7d4",
-		ToggleOffColor: "#a5b0aa",
+		FgColor:        "#a4afcf",
+		BgColor:        "#0b0e1c",
+		ToggleOnColor:  "#65e3ff",
+		ToggleOffColor: "#a4afcf",
 	}
 }
 
 func newYaml() Yaml {
 	return Yaml{
-		KeyColor:   "#b6a3df",
-		ColonColor: "#e1e7e3",
-		ValueColor: "#e1e7e3",
+		KeyColor:   "#c3a0ff",
+		ColonColor: "#e8edff",
+		ValueColor: "#e8edff",
 	}
 }
 
 func newTitle() Title {
 	return Title{
-		FgColor:        "#e1e7e3",
-		BgColor:        "#0b0e11",
-		HighlightColor: "#79c7d4",
-		CounterColor:   "#a5b0aa",
-		FilterColor:    "#79c7d4",
+		FgColor:        "#e8edff",
+		BgColor:        "#0b0e1c",
+		HighlightColor: "#65e3ff",
+		CounterColor:   "#a4afcf",
+		FilterColor:    "#65e3ff",
 	}
 }
 
 func newInfo() Info {
 	return Info{
-		SectionColor: "#a5b0aa",
-		FgColor:      "#e1e7e3",
-		CPUColor:     "#91b8ec",
-		MEMColor:     "#b6a3df",
-		K9sRevColor:  "#79c7d4",
+		SectionColor: "#a4afcf",
+		FgColor:      "#e8edff",
+		CPUColor:     "#89b6ff",
+		MEMColor:     "#c3a0ff",
+		K9sRevColor:  "#65e3ff",
 	}
 }
 
 func newXray() Xray {
 	return Xray{
-		FgColor:         "#e1e7e3",
-		BgColor:         "#0b0e11",
-		CursorColor:     "#1c292f",
-		CursorTextColor: "#e1e7e3",
-		GraphicColor:    "#a5b0aa",
+		FgColor:         "#e8edff",
+		BgColor:         "#0b0e1c",
+		CursorColor:     "#232946",
+		CursorTextColor: "#e8edff",
+		GraphicColor:    "#a4afcf",
 	}
 }
 
 func newTable() Table {
 	return Table{
-		FgColor:       "#e1e7e3",
-		BgColor:       "#0b0e11",
-		CursorFgColor: "#e1e7e3",
-		CursorBgColor: "#1c292f",
-		MarkColor:     "#b6a3df",
+		FgColor:       "#e8edff",
+		BgColor:       "#0b0e1c",
+		CursorFgColor: "#e8edff",
+		CursorBgColor: "#232946",
+		MarkColor:     "#c3a0ff",
 		Header:        newTableHeader(),
 	}
 }
 
 func newTableHeader() TableHeader {
 	return TableHeader{
-		FgColor:                 "#a5b0aa",
-		BgColor:                 "#0b0e11",
-		SorterColor:             "#79c7d4",
-		SelectedSortColumnColor: "#79c7d4",
+		FgColor:                 "#a4afcf",
+		BgColor:                 "#0b0e1c",
+		SorterColor:             "#65e3ff",
+		SelectedSortColumnColor: "#65e3ff",
 	}
 }
 
 func newCrumb() Crumb {
 	return Crumb{
-		FgColor:     "#e1e7e3",
-		BgColor:     "#131a1e",
-		ActiveColor: "#79c7d4",
+		FgColor:     "#e8edff",
+		BgColor:     "#161b32",
+		ActiveColor: "#65e3ff",
 	}
 }
 
 func newBorder() Border {
 	return Border{
-		FgColor:    "#a5b0aa",
-		FocusColor: "#79c7d4",
+		FgColor:    "#a4afcf",
+		FocusColor: "#65e3ff",
 	}
 }
 
 func newMenu() Menu {
 	return Menu{
 		FgStyle:     TextStyleNormal,
-		FgColor:     "#e1e7e3",
-		KeyColor:    "#79c7d4",
-		NumKeyColor: "#b6a3df",
+		FgColor:     "#e8edff",
+		KeyColor:    "#65e3ff",
+		NumKeyColor: "#c3a0ff",
 	}
 }
 
