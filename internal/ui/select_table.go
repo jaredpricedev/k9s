@@ -14,6 +14,7 @@ import (
 type SelectTable struct {
 	*tview.Table
 
+	window            *rowWindow
 	model             Tabular
 	selectedFn        func(string) string
 	marks             sets.Set[string]
@@ -61,6 +62,10 @@ func (s *SelectTable) GetSelectedItems() []string {
 
 // GetRowID returns the row id at given location.
 func (s *SelectTable) GetRowID(index int) (string, bool) {
+	if s.window != nil && index > 0 {
+		event, ok := s.window.rows.RowAt(index - 1)
+		return event.Row.ID, ok
+	}
 	cell := s.GetCell(index, 0)
 	if cell == nil {
 		return "", false
@@ -75,7 +80,7 @@ func (s *SelectTable) GetSelectedItem() string {
 	if s.GetSelectedRowIndex() == 0 || s.model.Empty() {
 		return ""
 	}
-	sel, ok := s.GetCell(s.GetSelectedRowIndex(), 0).GetReference().(string)
+	sel, ok := s.GetRowID(s.GetSelectedRowIndex())
 	if !ok {
 		return ""
 	}

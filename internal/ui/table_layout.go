@@ -205,6 +205,9 @@ func (t *Table) Draw(screen tcell.Screen) {
 		t.SetOffset(row, 0)
 	}
 	if !t.semanticSelection || t.styles == nil || !selectRows {
+		if t.window != nil {
+			t.window.displayOffset()
+		}
 		t.SelectTable.Table.Draw(screen)
 		return
 	}
@@ -231,6 +234,9 @@ func (t *Table) Draw(screen tcell.Screen) {
 	}
 	saved := make([]savedCell, 0, height+t.GetColumnCount())
 	first, last := max(1, rowOffset+1), min(t.GetRowCount(), rowOffset+height)
+	if t.window != nil {
+		t.window.display(first, last)
+	}
 	for row := first; row < last; row++ {
 		columns := 1
 		if row == selected {

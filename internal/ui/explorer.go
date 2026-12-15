@@ -339,11 +339,27 @@ func explorerText(text string) string {
 // Keep the generated suffix visible so replicas with a common prefix can
 // still be distinguished. Short fields and raw model values are unchanged.
 func fitResourceName(text string, width int) string {
+	// Printable ASCII occupies one cell per byte. Avoid two grapheme walks
+	// for long generated names, but keep the same locale-dependent ellipsis.
+	if width >= 12 && len(text) > width && printableName(text) {
+		const ellipsis = string(tview.SemigraphicsHorizontalEllipsis)
+		tail := min(8, width/3)
+		return text[:width-tail-runewidth.StringWidth(ellipsis)] + ellipsis + text[len(text)-tail:]
+	}
 	if width < 12 || runewidth.StringWidth(text) <= width {
 		return Truncate(text, width)
 	}
 	tail := runewidth.TruncatePrefix(text, min(8, width/3), "")
 	return Truncate(text, width-runewidth.StringWidth(tail)) + tail
+}
+
+func printableName(text string) bool {
+	for i := range len(text) {
+		if text[i] < ' ' || text[i] > '~' {
+			return false
+		}
+	}
+	return true
 }
 
 func (t *Table) drawInspector(sc tcell.Screen, x, y, w, h int) {

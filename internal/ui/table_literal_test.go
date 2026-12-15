@@ -34,7 +34,7 @@ func TestTableLiteralFieldsRenderTagsAndPreserveRawValues(t *testing.T) {
 			assert.Equal(t, message, event.Row.Fields[0])
 			return tcell.ColorRed
 		})
-		table.buildRow(0, row, row, header, pads)
+		table.buildRow(0, row, row, header, pads, table.visibleColumns(header))
 		cell := table.GetCell(0, 0)
 		expected := message
 		if literal {
@@ -78,11 +78,11 @@ func TestTableLiteralFieldsKeepTrustedDecoratorsAndCompareRawDeltas(t *testing.T
 	}}}
 	raw := "[green]unchanged"
 	row := model1.RowEvent{Row: model1.Row{Fields: model1.Fields{raw}}, Deltas: model1.DeltaRow{raw}}
-	table.buildRow(0, row, row, header, MaxyPad{len(raw) + 1})
+	table.buildRow(0, row, row, header, MaxyPad{len(raw) + 1}, table.visibleColumns(header))
 	assert.Equal(t, "[blue::][green[]unchanged[-::] ", table.GetCell(0, 0).Text)
 	assert.NotContains(t, table.GetCell(0, 0).Text, DeltaSign)
 	row.Deltas[0] = "previous"
-	table.buildRow(0, row, row, header, MaxyPad{len(raw) + 1})
+	table.buildRow(0, row, row, header, MaxyPad{len(raw) + 1}, table.visibleColumns(header))
 	assert.Contains(t, table.GetCell(0, 0).Text, "[green[]unchanged"+DeltaSign)
 }
 
@@ -102,7 +102,7 @@ func TestTableNarrowViewportKeepsUnicodeAndTrustedStyling(t *testing.T) {
 	table := NewTable(client.NewGVR("test"))
 	header := model1.Header{{Name: "MESSAGE"}}
 	row := model1.RowEvent{Row: model1.Row{Fields: model1.Fields{"[red::b]界界界[-::]"}}}
-	table.buildRow(0, row, row, header, MaxyPad{1})
+	table.buildRow(0, row, row, header, MaxyPad{1}, table.visibleColumns(header))
 	assert.Equal(t, "[red::b]界界界[-::]", table.GetCell(0, 0).Text)
 	screen := tcell.NewSimulationScreen("")
 	require.NoError(t, screen.Init())
